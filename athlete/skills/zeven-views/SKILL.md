@@ -35,7 +35,7 @@ What you build from, in `references/`:
 
 | File | What it holds |
 |---|---|
-| `view/dist/` | the page exactly as it is published: 26 files (the Lucy design library, the page's scripts, the Calendar `cal.js`/`cal.css` and the activity analysis `act.js`/`act.css`, `datasets.json`, `host.js`, `d3.min.js`, its cover `thumb.png`) |
+| `view/dist/` | the page exactly as it is published: 26 files (the Lucy design library, the page's scripts, the Calendar `cal.js`/`cal.css` and the activity analysis `act.js`/`act.css`, `datasets.json`, `host.js`, `d3.min.js`, its cover image) |
 | `kit.md` | how a page is put together, for adding or changing one |
 | `recipes.md` | tested queries for more pages, and how a heavy page is computed and saved |
 | `refresh.md` | what "refresh my views" does for the heavy pages |

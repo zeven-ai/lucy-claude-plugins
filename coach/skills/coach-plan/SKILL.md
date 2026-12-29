@@ -1,6 +1,6 @@
 ---
 name: coach-plan
-description: Change or build a rider's plan with Lucy, as their coach - a session moved, shortened, swapped or cancelled, a workout from the coach's library put on a day, a week drafted, a block built back from a race, a race added, FTP, threshold HR or Critical Power set. Only for a rider who lets the coach change their plan, and only after the coach's yes. Use for "move Sofia's tempo to Saturday", "from my workout library: put Torque 6×2 on Sofia's plan", "build Lina's next block", "set Ben's FTP to 285".
+description: "Change or build a rider's plan with Lucy, as their coach - a session moved, shortened, swapped or cancelled, a workout from the coach's library put on a day, a week drafted, a block built back from a race, a race added, FTP, threshold HR or Critical Power set. Only for a rider who lets the coach change their plan, and only after the coach's yes. Use for \"move Sofia's tempo to Saturday\", \"from my workout library: put Torque 6×2 on Sofia's plan\", \"build Lina's next block\", \"set Ben's FTP to 285\"."
 ---
 
 # A rider's plan
