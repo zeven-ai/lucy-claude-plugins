@@ -1,6 +1,6 @@
 {
   "name": "zeven-coach",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "description": "Lucy for coaches. Say \"set up my coaching\": one answer gives you your live page (every athlete in one list with what to look at first, each athlete's calendar and activities, notes athletes share with you, your workout library), who needs a look first, and the watch Lucy keeps with you. Then one rider in depth, plan changes for a rider who allows them, and your notebook.",
   "author": {
     "name": "Zeven"

@@ -27,7 +27,7 @@ goal questions and the loops come after your answer.
 
 ## Read first
 
-1. **`Activity_Debrief`** for the ride (`Training_Log` finds the id when they name it in words). It is Lucy's first read for one session: summary, load with FTP provenance, laps and work blocks, the planned session, zones, the effort curve against their own best, the night before, form, comparable rides. Its playbook holds every reading rule; follow it.
+1. **`Activity_Debrief`** for the ride (`Training_Log` finds the id when they name it in words). It is Lucy's first read for one session: summary, load with FTP provenance, laps and work blocks, the planned session, zones, the effort curve against their own best, the night before, form, comparable rides.
 2. **In it, look for these, in this order:** the plan and its verdict; an effort report; the FTP of record and where it came from (was it set by this very ride?); records beside how many rides the archive holds; which channels were recorded.
 3. **`Skill` `hr_only`** when the ride has heart rate and no power. A run follows the debrief's running reading.
 4. **`Activity_Highlights` and `Activity_Replay`** when the reading rests on a window: where the best effort fell, each rep against its target, heart rate against power on matched steady sections early and late, never across the whole ride. A summary is not proof.

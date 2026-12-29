@@ -29,7 +29,8 @@ keeps with you once you say yes.
   an athlete's plan, press Copy for Lucy and paste it in the chat.
 - **Coaching in the chat:** the squad check-in ("who needs a look?"), one rider in depth (their week, a ride,
   readiness for a race), plan changes for a rider who allows them, and your notebook (private notes,
-  instructions their Lucy follows, what they told you).
+  suggestions riders can read on request, what they told you). Only the rider can approve using a
+  suggestion in their own chat.
 - **Two loops, only if you say yes:** a morning look over the squad (it says only what is new since the
   last look, and is silent otherwise) and a weekly squad review. They read and propose; a change waits for
   your yes in that run's chat. A change you make is on the rider's plan only: their own Lucy tells them,
@@ -37,7 +38,8 @@ keeps with you once you say yes.
 
 ## What it never does
 
-The page only reads. Nothing changes for a rider (a session, a week, an FTP, a note) until you say yes to
-that exact change in the chat, and only for a rider who lets you change their plan. Lucy never reads a
+The page only reads. Lucy asks you to confirm each notebook entry, plan edit or settings change in
+chat. Direct plan edits and settings changes also require the rider's plan permission. Sharing a
+suggestion leaves the decision with the rider. Lucy never reads a
 rider's private conversations, never shows you what a rider doesn't share, and never sends a workout to a
 rider's device.

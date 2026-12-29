@@ -156,7 +156,7 @@ window.CoachRider = (() => {
   }
 
   // ---------- the notebook: the coach's notes and what the rider shares with them ----------
-  const KIND = { private: ["Private", "sky"], instruction: ["Instruction", "lavander"], told_coach: ["Told You", "sage"], marked: ["Shared Note", "warm"] };
+  const KIND = { private: ["Private", "sky"], instruction: ["Suggestion", "lavander"], told_coach: ["Told You", "sage"], marked: ["Shared Note", "warm"] };
   function renderBook(r) {
     const own = byRider((D.notebook || { rows: [] }).rows, r.rider_id).map((x) => ({ day: x.noted_at, kind: x.kind, text: x.text }));
     const marked = r.notes.map((x) => ({ day: x.noted_at, kind: "marked", text: x.text }));

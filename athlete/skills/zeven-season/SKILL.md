@@ -26,7 +26,7 @@ goal questions and the loops come after your answer.
 
 ## Read first
 
-1. `Athlete_Portrait` with intent `plan`. Its `_guide` is the method: follow it, never quote it. Look for the goal on file, `events_ahead`, `current_plan.season` (blocks, checkpoints, `toward`, `block_now`, `runs_past_goal_date`), the stated window against the demonstrated week, and `interview_gaps`, then `Skill` `intake` for each answer's home.
+1. `Athlete_Portrait` with intent `plan`. Look for the goal on file, `events_ahead`, `current_plan.season` (blocks, checkpoints, `toward`, `block_now`, `runs_past_goal_date`), the stated window against the demonstrated week, and `interview_gaps`, then `Skill` `intake` for each answer's home.
 2. **Every race named:** the rider's calendar first (`events_ahead` on `Up_Next`), then a serious web search for the organiser's official page: date, courses, distance, climbing, start, entry or lottery. Quote it with the day it was checked. Nothing from memory. Keep a third-party listing that disagrees as a conflict; when the official page and the calendar disagree, ask the rider.
 3. **A calendar connector**, if this chat has one: the months ahead for travel, work peaks and family dates. It sharpens the questions; it is not availability.
 4. **For realism:** the anchors and the `Athlete_Profile` sections (`capacity_ladder`, `peak_window`, `seasonality`, `demonstrated_week`, `dose_response`): the power curve at the event's durations, the work of their longest rides, peak dates, the best ramp already absorbed, FTP provenance, and critical speed for runners. `Archive` for past rides on the same course.
