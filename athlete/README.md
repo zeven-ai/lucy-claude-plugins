@@ -21,6 +21,8 @@ your Zeven data, where you stand, your goal, and Lucy coaching you day to day fr
   and Lucy's answer appears under it.
 - **Coaching in the chat:** ride reviews, training plans built back from your races, season and race
   preparation, meals and fuelling, and deep dives into your own archive.
+- **Coach suggestions.** Ask "What has my coach suggested?" to read shared suggestions. You choose
+  which to use and for what. Scheduled runs skip suggestions, even with automatic changes enabled.
 - **Lucy day to day, on one yes:** a message every morning about half an hour after you usually get up, with
   today's session set against your night, your calendar, the weather and what you told her; an evening word
   on the session that came in; every Sunday the week reviewed, the next one set and sent to your device, with

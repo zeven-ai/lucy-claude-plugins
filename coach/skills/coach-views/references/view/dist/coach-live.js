@@ -279,7 +279,7 @@
         sleep: set("Nights against their own normal", "HRV, sleep and resting HR for the last 14 nights, with the rider's own 28-night band.", [], done.flatMap((d) => d.nights)),
         this_week: set("This week's sessions", "Each rider's sessions this week with Lucy's outcome, and what answered no session.", [], done.flatMap((d) => d.sessions)),
         notes: set("Shared notes", "What a rider told Lucy and shares with their coach, newest first.", [], done.flatMap((d) => d.told).sort((p, q) => q.noted_at.localeCompare(p.noted_at))),
-        notebook: set("Your notebook", "Your notes on each rider: private, instructions their Lucy follows, and what they told you.", [], done.flatMap((d) => d.book)),
+        notebook: set("Your notebook", "Your notes on each rider: private notes, shared suggestions and what the rider told you.", [], done.flatMap((d) => d.book)),
       },
     };
     await open();

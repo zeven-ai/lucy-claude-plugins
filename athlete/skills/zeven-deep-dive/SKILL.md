@@ -25,7 +25,7 @@ goal questions and the loops come after your answer.
 - **The archive suggests, the rider explains, future rides confirm.** No causal claims from one person's history. A surprise becomes a hypothesis that the next rides test.
 
 ## Read first
-1. **The frame:** `Athlete_Portrait` with the intent that fits: `progress` for "am I improving", `weakness` for "what limits me", `season_review` for the year. Its `_guide` is the method for curves, eras and noise: follow it. It also carries the goal, FTP with its provenance, weight with its date, and the rider's kJ-per-ride range.
+1. **The frame:** `Athlete_Portrait` with the intent that fits: `progress` for "am I improving", `weakness` for "what limits me", `season_review` for the year. It also carries the goal, FTP with its provenance, weight with its date, and the rider's kJ-per-ride range.
 2. **Coverage:** an `Archive` query per sport: activities, date range, and how many carry power, heart rate and GPS. Count power from `power_curve` or `channels`, never from `activities.avg_power_w`, which can be empty on powered runs.
 3. **Bests:** `Record_Book`, with a `sport` every time.
 4. **The fast tables before any scan:** `power_curve`, `load` (always with `sport = 'ride'` in a cycling read), `power_buckets`, `gradient_buckets`, `laps`, `wellness_baseline`, and `effort_reports` (their word on how hard a ride was).

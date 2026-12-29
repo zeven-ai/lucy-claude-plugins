@@ -29,7 +29,7 @@ goal questions and the loops come after your answer.
 
 1. **The calendar first:** `events_ahead` on `Up_Next` and the goal on file: date, priority, the sessions that rehearse it. A goal with no calendar entry still counts.
 2. **The official course:** a serious web search for the organiser's page. Quote the date, distance, climbs, start time and feed zones, with the day checked. Nothing from memory. When it and the calendar disagree, ask the rider.
-3. **One `Athlete_Portrait` read per moment:** intent `race_prep` for race week, `race_day` for the day itself. Follow its `_guide`, never quote it.
+3. **One `Athlete_Portrait` read per moment:** intent `race_prep` for race week, `race_day` for the day itself.
 4. **The course on file:** `Route_Detail` and `Route_Briefing`, for climb times at their measured pace, turns, stops, and the forecast along the route at race hours once the race is inside its seven-day reach. `Climb_Atlas` answers only in the markets it covers (its `market`). With no route, use the official profile and say the assumptions.
 5. **Fueling:** `Draft_Feeding` builds the plan from their tested rate and their products (with no tested rate on file it can't: ask for it first); `Skill` `fueling_intake` when it names a gap. The carb-load days are a meal plan, read with `Skill` `meal_plan` as in `zeven-meals`.
 6. **Readiness:** `Check_In` for sleep, illness and the week. A sick morning follows Lucy's morning method, not this one.
