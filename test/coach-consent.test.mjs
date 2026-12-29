@@ -31,6 +31,16 @@ test('both the run and its saved prompt exclude third-party requests', () => {
   assert.match(setup, /Never copy a ride title/);
 });
 
+test('a coach edit under the same ID requires review before replacing the watch copy', () => {
+  const skill = read('athlete/skills/zeven-loops/SKILL.md').replace(/\s+/g, ' ');
+  assert.match(skill, /A scheduled run must never swap that copy/);
+  assert.match(skill, /After the rider confirms, read `Up_Next` again immediately before acting/);
+  assert.match(skill, /status, name, date, sport, full steps and targets with the offer/);
+  assert.match(skill, /If anything differs, make no change, show the new offer and ask again/);
+  assert.match(skill, /recheck the proposed session after removal and before sending/);
+  assert.match(skill, /Never send a cancelled session/);
+});
+
 test('saving a note never promises control of another session', () => {
   const notes = read('coach/skills/coach-notes/SKILL.md');
   assert.match(notes, /Saving it changes no plan, sets no preference and grants no permission/);
