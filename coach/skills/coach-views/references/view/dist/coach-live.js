@@ -237,7 +237,7 @@
       // the Library reads a TrainingPeaks calendar through the same Lucy, read only (Up_Next)
       if (server) window.CoachLucy = { call: (tool, request) => call(tool, request) };
     } catch { server = null; }
-    if (!server) return status("Lucy isn't connected here", "Connect Zeven in Claude's Settings, Connectors, with your coach account, then open this page again.");
+    if (!server) return status("Lucy isn't connected here", "Connect Lucy in Claude's Settings, Connectors, with your coach account, then open this page again.");
 
     let ws, board;
     try {
@@ -245,7 +245,7 @@
     } catch (e) {
       const code = e && e.code;
       if (PENDING.has(code)) return status("Lucy needs your OK", "The page reads your riders' data from Lucy. It only reads; nothing changes.", { label: "Allow Lucy", onPress: boot });
-      if (CONNECT.has(code)) return status("Lucy isn't connected here", "Connect Zeven in Claude's Settings, Connectors, with your coach account, then open this page again.");
+      if (CONNECT.has(code)) return status("Lucy isn't connected here", "Connect Lucy in Claude's Settings, Connectors, with your coach account, then open this page again.");
       return status("Lucy didn't answer", String((e && e.message) || e).slice(0, 200), { label: "Try Again", onPress: boot });
     }
     const roster = ((find(ws, "riders") || {}).riders || []).filter((r) => r && r.id);

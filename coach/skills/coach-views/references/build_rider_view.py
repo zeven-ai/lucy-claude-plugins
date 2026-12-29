@@ -74,10 +74,10 @@ for key in ["cal_acts", "cal_days", "act_sum", "act_detail", "act_laps", "act_zo
 h = (SRC / "host.js").read_text()
 h = patch(h, "const FINDER = {Lucy: 'Check_In', 'Google Calendar': 'list_events'};",
           "const FINDER = {Lucy: 'Archive'}; // coach: Lucy is found by Archive; the rider's own calendar is not the coach's", "host.js")
-h = patch(h, "let params = {...DEFAULTS}, pver = 0, env = null;",
+h = patch(h, "let params = {...DEFAULTS}, pver = 0, runtime = null;",
           "// coach: the rider this page shows comes from its address (rider.html?rider=<id>)\n"
           "  const RIDER = (() => { const r = new URLSearchParams(location.search).get('rider') || ''; return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r) ? r : ''; })();\n"
-          "  let params = {...DEFAULTS, rider: RIDER}, pver = 0, env = null;", "host.js")
+          "  let params = {...DEFAULTS, rider: RIDER}, pver = 0, runtime = null;", "host.js")
 h = patch(h, "  const take = async (id, result, server, input) => {\n    let answer = result && result.payload !== undefined ? result.payload : result;\n    if (answer && typeof answer === 'object' && !Array.isArray(answer) && Object.keys(answer).length === 1 && 'result' in answer) answer = answer.result;\n    answer = parse(answer);",
           "  // coach: Lucy marks a rider's words for a model that reads them; the page shows every word as text only,\n"
           "  // so the marks come off. An answer about a rider may hold its table at the top: it is put where the\n"

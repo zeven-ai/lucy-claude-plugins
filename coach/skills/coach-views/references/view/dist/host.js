@@ -21,7 +21,7 @@
   const st = {}, ver = {}, loaders = {}, calcs = {}, memo = {}, draws = new Map(), ondata = [], live = {}, wanted = new Set();
   // coach: the rider this page shows comes from its address (rider.html?rider=<id>)
   const RIDER = (() => { const r = new URLSearchParams(location.search).get('rider') || ''; return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r) ? r : ''; })();
-  let params = {...DEFAULTS, rider: RIDER}, pver = 0, env = null;
+  let params = {...DEFAULTS, rider: RIDER}, pver = 0, runtime = null;
   const empty = (status, extra) => ({status, data: [], ...extra});
   const get = (id) => st[id] || empty('loading');
   const put = (id, s) => { st[id] = s; ver[id] = (ver[id] || 0) + 1; schedule(); };
@@ -81,7 +81,7 @@
     if (answer && typeof answer === 'object' && !Array.isArray(answer) && Object.keys(answer).length === 1 && 'result' in answer) answer = answer.result;
     answer = tableAtTop(clean(parse(answer)));
     const items = (result && Array.isArray(result.content) ? result.content : []).filter((b) => b && b.type === 'text').map((b) => tableAtTop(clean(parse(b.text))));
-    const call = (tool, args) => env.mcp.callTool(server, tool, args).then((r) => r.payload);
+    const call = (tool, args) => runtime.mcp.callTool(server, tool, args).then((r) => r.payload);
     const at = result && result.cache ? result.cache.storedAt : Date.now();
     try {
       const L = loaders[id];
@@ -110,13 +110,13 @@
 
   // a saved request or read: the viewer's own documents in the page's store, live
   const store = (id) => {
-    const path = DS[id].source.path.replace(/^data\/users\/me\//, `data/users/${env.uid}/`);
+    const path = DS[id].source.path.replace(/^data\/users\/me\//, `data/users/${runtime.uid}/`);
     const entry = {key: path, stop() {}};
     live[id] = entry;
-    if (!env.db || !env.uid) return put(id, empty('ok'));
+    if (!runtime.db || !runtime.uid) return put(id, empty('ok'));
     const timer = setTimeout(() => { if (get(id).status === 'loading') put(id, empty('ok', {late: true})); }, 10000);
     try {
-      entry.stop = env.db.collection(path).onSnapshot(
+      entry.stop = runtime.db.collection(path).onSnapshot(
         (snap) => { clearTimeout(timer); put(id, {status: 'ok', data: snap.docs.filter((d) => d.exists).map((d) => ({...d.data(), id: d.id})), columns: []}); },
         (e) => { clearTimeout(timer); put(id, empty('error', {message: (e && e.message) || 'The page store did not answer'})); });
     } catch (e) { clearTimeout(timer); put(id, empty('error', {message: String(e.message)})); }
@@ -138,10 +138,10 @@
     const src = DS[id].source;
     if (src.kind === 'store') { if (!live[id]) store(id); return; }
     if (src.kind === 'file') { if (!live[id]) file(id); return; }
-    const server = env.server[src.connector];
-    if (!env.mcp || !server) {
-      const s = env.mcp ? 'connect' : 'declined';
-      if (get(id).status !== s) put(id, empty(s, {code: env.mcp ? 'server_not_connected' : 'not_granted', message: `${src.connector} is not connected to this page`}));
+    const server = runtime.server[src.connector];
+    if (!runtime.mcp || !server) {
+      const s = runtime.mcp ? 'connect' : 'declined';
+      if (get(id).status !== s) put(id, empty(s, {code: runtime.mcp ? 'server_not_connected' : 'not_granted', message: `${src.connector} is not connected to this page`}));
       return;
     }
     const input = argsFor(id), key = input ? JSON.stringify(input) : null, cur = live[id];
@@ -151,8 +151,8 @@
     if (cur) put(id, empty('loading')); // another ride or day: the old rows were someone else's answer
     const entry = {key, stop() {}};
     live[id] = entry;
-    const retry = () => env.mcp.callTool(server, src.tool, input, {cache: CACHE}).then((r) => live[id] === entry && take(id, r, server, input), (e) => live[id] === entry && fail(id, e, entry, null, server));
-    entry.stop = env.mcp.watchTool(server, src.tool, input, (ev) => {
+    const retry = () => runtime.mcp.callTool(server, src.tool, input, {cache: CACHE}).then((r) => live[id] === entry && take(id, r, server, input), (e) => live[id] === entry && fail(id, e, entry, null, server));
+    entry.stop = runtime.mcp.watchTool(server, src.tool, input, (ev) => {
       if (live[id] !== entry) return;
       if (ev.type === 'data') take(id, ev.result, server, input);
       else fail(id, ev.error, entry, retry, server);
@@ -161,21 +161,21 @@
   function want(id) {
     if (!DS[id] || calcs[id]) return;
     wanted.add(id);
-    if (env) sync(id);
+    if (runtime) sync(id);
   }
   const restart = () => { for (const id of Object.keys(live)) { if (DS[id].source.kind === 'store') continue; live[id].stop(); delete live[id]; } for (const id of wanted) sync(id); };
 
   // one line above the tabs when Lucy can't be read here, with the one thing that fixes it
   const banner = () => {
     const box = document.getElementById('zv-host');
-    if (!box || !env) return;
+    if (!box || !runtime) return;
     const say = box.querySelector('span'), btn = box.querySelector('button');
     const of = (name) => Object.keys(DS).filter((id) => DS[id].source.connector === name && wanted.has(id)).map(get);
     const code = (of('Lucy').find((s) => s.status === 'connect' || s.status === 'declined') || {}).code;
     const calPending = of('Google Calendar').some((s) => PENDING.has(s.code));
     let text = '', allow = false;
-    if (!env.mcp) text = 'Open this page in Claude, signed in, to see this rider\'s numbers.';
-    else if (!env.server.Lucy || CONNECT.has(code)) text = 'Lucy isn\'t connected for you here. Connect Zeven in Claude\'s Settings → Connectors, then reopen this page.';
+    if (!runtime.mcp) text = 'Open this page in Claude, signed in, to see this rider\'s numbers.';
+    else if (!runtime.server.Lucy || CONNECT.has(code)) text = 'Lucy isn\'t connected for you here. Connect Lucy in Claude\'s Settings → Connectors, then reopen this page.';
     else if (PENDING.has(code)) { text = 'Lucy needs your OK to read this rider\'s data on this page. She only reads; nothing changes.'; allow = true; }
     else if (DECLINED.has(code)) text = 'Zeven is turned off for this page. Turn it back on in the page\'s connector settings to see this rider\'s numbers.';
     else if (calPending) { text = 'Your calendar needs your OK to show on Today. It is only read.'; allow = true; }
@@ -188,8 +188,8 @@
     btn.disabled = true;
     for (const name of ['Lucy', 'Google Calendar']) {
       const id = [...wanted].find((i) => DS[i].source.connector === name && PENDING.has(get(i).code) && argsFor(i));
-      if (!id || !env.server[name]) continue;
-      try { await env.mcp.callTool(env.server[name], DS[id].source.tool, argsFor(id), {cache: CACHE}); answered.add(env.server[name]); } catch { /* the line stays: they can try again */ }
+      if (!id || !runtime.server[name]) continue;
+      try { await runtime.mcp.callTool(runtime.server[name], DS[id].source.tool, argsFor(id), {cache: CACHE}); answered.add(runtime.server[name]); } catch { /* the line stays: they can try again */ }
     }
     restart();
     btn.disabled = false;
@@ -236,7 +236,7 @@
         memo[id] = {k, v};
         return v;
       }
-      if (!DS[id]) return empty(env ? 'missing' : 'loading');
+      if (!DS[id]) return empty(runtime ? 'missing' : 'loading');
       want(id);
       return get(id);
     },
@@ -252,14 +252,14 @@
       for (const [k, v] of Object.entries(p || {})) if (params[k] !== v) { params[k] = v; moved = true; }
       if (!moved) return;
       pver += 1;
-      if (env) for (const id of [...wanted]) if (DS[id].source.kind !== 'store') sync(id);
+      if (runtime) for (const id of [...wanted]) if (DS[id].source.kind !== 'store') sync(id);
       schedule();
     },
     resetParams() { dash.setParams({...DEFAULTS}); },
     setLink(name) { try { if (/^[A-Za-z0-9-]+$/.test(String(name))) history.replaceState(null, '', `#${name}`); } catch { /* a frame that keeps its own address */ } },
     refresh(id) {
       const src = DS[id] && DS[id].source, input = src && src.kind === 'call' ? argsFor(id) : null;
-      if (env && env.mcp && input && env.server[src.connector]) env.mcp.invalidate(env.server[src.connector], src.tool, input).catch(() => {});
+      if (runtime && runtime.mcp && input && runtime.server[src.connector]) runtime.mcp.invalidate(runtime.server[src.connector], src.tool, input).catch(() => {});
     },
     // for the offline bench: the input a dataset's call carries now
     __argsFor: (id) => (DS[id] ? argsFor(id) : null),
@@ -291,7 +291,7 @@
         }
       } catch (e) { console.error('[zv] listTools:', e); }
     }
-    env = {mcp, db, uid, server};
+    runtime = {mcp, db, uid, server};
     for (const id of wanted) sync(id);
     schedule();
   };
