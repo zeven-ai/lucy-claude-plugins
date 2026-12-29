@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head><meta charset="utf-8">
+<meta name="zeven-coach-rider" content="from zeven-views">
+<meta name="zeven-views" content="0.11.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{ const night = matchMedia("(prefers-color-scheme: dark)"), set = () => document.documentElement.classList.toggle("dark", night.matches); set(); night.addEventListener("change", set); }</script>
+<title>Lucy Coach, Rider</title>
+<link rel="stylesheet" href="lucy.css">
+<link rel="stylesheet" href="cal.css">
+<link rel="stylesheet" href="act.css">
+<style>
+  /* Layout of this view: spacing on the grid of 4 and 8, colours from tokens, nothing that restyles a Lucy class. */
+
+  /* the frame: the sidebar beside a desktop page, the bottom bar at a phone page's foot, one column, the narrow one of the look (--page-column) */
+  .shell { display: flex; min-height: 100vh; }
+  .side { display: none; position: sticky; top: 0; height: 100vh; flex-shrink: 0; }
+  .col { flex: 1; min-width: 0; max-width: var(--page-column); box-sizing: border-box; margin-inline: auto; padding: 0 var(--page-gutter) calc(var(--space-16) * 2); }
+  .foot { position: fixed; left: var(--space-4); right: var(--space-4); bottom: var(--space-4); max-width: 480px; margin-inline: auto; z-index: 5; }
+  @media (min-width: 768px) { .side { display: block; } .foot { display: none; } .col { padding-bottom: var(--space-16); } }
+  /* a page's button: with its word on a desktop, the icon alone beside the title on a phone */
+  @media (min-width: 768px) { .lucy-pagehead-side > .is-phone { display: none; } }
+
+  /* tabs at a heading's end stand in a row of 40px, so the room over the part stays on the grid of 4 */
+  .choice-slot { display: flex; align-items: center; height: calc(var(--space-8) + var(--space-2)); }
+
+  /* a section: its heading and its one part, 12px apart */
+  /* on a phone the list beside a session card of the day keeps one height on every day: the room of its rows at most */
+  .sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); scroll-margin-top: var(--space-4); }
+
+  /* a chart that fills its card (lucy-chart-card) beside a taller partner: it draws to the height it is given */
+  /* at least a chart's height wherever it stands alone; beside a taller part it takes that part's height */
+  .chart-fill { align-self: stretch; width: 100%; min-height: 280px; }
+  .chart-fill > svg { position: absolute; top: 0; left: 0; }
+  .own-tip { position: absolute; pointer-events: none; z-index: 2; }
+  .own-tip[hidden] { display: none; }
+
+  /* the radar needs room around it for its names */
+  /* the Athlete Signature: the radar's card, the Score Cards under it */
+  .signature { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  /* the radar stands free on the page, with room around it for its names */
+  .radar-free { padding: calc(var(--space-3) * 2) var(--space-8); }
+  /* the legend's mark for what is still open of a day's plan: the empty bar it stands for, an outlined field */
+  .legend-open { display: inline-block; flex-shrink: 0; box-sizing: border-box; width: var(--space-3); height: 6px; border: 1px solid var(--fg-tertiary); border-radius: 1.5px; }
+  /* a second session of the day, opened over the page: its card over its steps */
+  .dialog-stack { display: grid; gap: var(--space-3); }
+  /* the week's strip with its legend under it */
+  .strip { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+
+
+  /* the day as a calendar: hours down the side, blocks where things are */
+  .day-card { padding: var(--space-4) var(--card-pad) var(--card-pad); display: flex; flex-direction: column; gap: var(--space-3); }
+  .day-all { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-left: var(--space-16); }
+  .day-plan { flex: 1 1 200px; min-width: 0; display: grid; gap: var(--space-1); text-align: left; padding: var(--space-1) var(--space-3); border: 1px dashed var(--series); border-radius: var(--space-2); background: none; color: inherit; font: inherit; cursor: pointer; }
+  .day-plan > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day-plan:hover { background: var(--hover-wash); }
+  .day-plan:focus-visible { outline: 2px solid var(--pulse); outline-offset: 2px; }
+  /* beside the session and the night the day takes their height (an hour is 16px at least); where it stands
+     alone in a narrow column an hour is 28px */
+  .day-body { position: relative; flex: 1 1 auto; min-height: calc(var(--day-hours) * var(--space-4)); }
+  @container lucy-flow (max-width: 743.98px) { .day-body { flex: none; height: calc(var(--day-hours) * 28px); } }
+  .day-line { position: absolute; left: var(--space-16); right: 0; height: 1px; background: var(--border-light); }
+  .day-hour { position: absolute; left: 0; line-height: 1; transform: translateY(-50%); }
+  /* an event: its box with a small corner (4px: it is a low box), and its colour as a rounded bar 4px inside
+     the box's left, top and bottom edge; the words start 8px after the bar */
+  .day-ev { position: absolute; box-sizing: border-box; overflow: hidden; display: grid; align-content: start; gap: 0; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-radius: var(--space-1); background: color-mix(in srgb, var(--series) 24%, var(--bg-surface)); }
+  button.day-ev { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  button.day-ev:hover { background: color-mix(in srgb, var(--series) 32%, var(--bg-surface)); }
+  button.day-ev:focus-visible { outline: 2px solid var(--pulse); outline-offset: 1px; }
+  .day-ev::before { content: ""; position: absolute; left: var(--space-1); top: var(--space-1); bottom: var(--space-1); width: 2px; border-radius: 1px; background: var(--series); }
+  .day-ev > b { font-family: var(--font-sans); font-size: var(--type-note); line-height: var(--type-note-leading); font-weight: 500; color: var(--fg-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* on a coloured ground the time is the title's colour at 60 % of its strength */
+  .day-ev > span { font-family: var(--font-sans); font-size: var(--type-note); line-height: var(--type-note-leading); color: color-mix(in srgb, var(--fg-primary) 60%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day-steps { display: grid; gap: var(--space-2); }
+  .day-events { position: absolute; inset: 0; }
+  .day-now { position: absolute; left: var(--space-8); right: 0; height: 1px; background: var(--pulse); z-index: 2; }
+  /* the time of now in the hours' column: the hours' own type, its digits on the edge the hours share */
+  .day-now-time { position: absolute; left: calc(var(--space-1) * -1); z-index: 3; transform: translateY(-50%); line-height: var(--type-note-leading); padding: 0 var(--space-1); border-radius: var(--space-1); background: var(--pulse); color: var(--fg-white); font-weight: 500; }
+
+  /* rows of fields, a field a day: ten weeks of training, nights against their band */
+  .grid-card { --lucy-heat-ground: color-mix(in srgb, var(--fg-primary) 8%, transparent); --lucy-quiet-ground: var(--lucy-heat-ground); display: grid; gap: var(--space-4); padding: var(--space-4); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .grid-line { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 7fr) var(--space-16); gap: var(--space-4); align-items: center; box-sizing: border-box; width: calc(100% + var(--space-4)); margin-inline: calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--space-2); background: none; color: inherit; font: inherit; text-align: left; }
+  button.grid-line { cursor: pointer; }
+  button.grid-line:hover { background: var(--hover-wash); }
+  button.grid-line:focus-visible, .grid-cells > button:focus-visible { outline: 2px solid var(--pulse); outline-offset: 2px; }
+  .grid-line.is-head > :last-child { text-align: right; }
+  .grid-name, .grid-sum { font-family: var(--font-sans); font-size: var(--type-note); line-height: var(--type-note-leading); color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grid-sum { text-align: right; color: var(--fg-primary); font-variant-numeric: tabular-nums; }
+  .grid-line[aria-pressed="true"] > .grid-name { color: var(--fg-primary); font-weight: 500; }
+  .grid-cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); align-items: center; }
+  .grid-cells > span { text-align: center; }
+  .grid-cells > i, .grid-cells > button { display: block; box-sizing: border-box; height: var(--space-5); padding: 0; border: 0; border-radius: var(--space-1); background: var(--ink, var(--lucy-quiet-ground)); }
+  .grid-cells > button { cursor: pointer; }
+  .grid-cells > .is-none { background: none; border: 1px solid var(--lucy-heat-ground); }
+  .grid-cells > .is-ahead { background: none; border: 1px dashed var(--border-medium-base); }
+  .grid-cells > .is-picked { box-shadow: 0 0 0 1px var(--bg-surface), 0 0 0 2px var(--fg-primary); }
+
+  /* the host's one line when Lucy can't be read here, over the page */
+  #zv-host { margin-top: var(--space-4); }
+  #zv-host[hidden] { display: none; }
+  /* Lucy's read: her words in the card, the notes for each chart under them */
+  .lucy-read { padding: var(--card-pad); display: grid; gap: var(--space-3); max-width: none; }
+  .lucy-read-sec + .lucy-chapter { margin-top: 0; }
+  .sport-switch { flex: none; }
+  .lucy-tile-open { all: unset; cursor: pointer; display: inline-flex; border-radius: 8px; }
+  .lucy-tile-open:hover .lucy-tile, .lucy-tile-open:focus-visible .lucy-tile { border-color: var(--pulse); color: var(--pulse); }
+  .lucy-read > .lucy-text { max-width: 720px; margin: 0; }
+  .lucy-read > .lucy-heading { margin: 0; }
+  .lucy-read > .lucy-caption { margin: 0; color: var(--fg-tertiary); }
+  .lucy-read-spark { display: inline-flex; }
+  /* a section's tools at its heading's end: what it shows, and asking Lucy about its chart */
+  .lucy-section-tools { display: inline-flex; gap: 2px; margin-left: var(--space-1); }
+  .lucy-mini-button { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--fg-tertiary); cursor: pointer; }
+  .lucy-mini-button:hover, .lucy-mini-button:focus-visible { background: var(--bg-card-2); color: var(--fg-primary); }
+  .lucy-mini-button[aria-pressed="true"] { color: var(--pulse); }
+  .lucy-mini-button:disabled { opacity: .45; cursor: default; }
+  .lucy-info-body { display: grid; gap: var(--space-3); }
+  .lucy-info-body > .lucy-text { margin: 0; max-width: 60ch; }
+  /* Lucy's note on a chart, under it */
+  .lucy-chart-note { display: flex; gap: var(--space-2); align-items: flex-start; margin-top: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: 12px; background: color-mix(in srgb, var(--pulse) 6%, var(--bg-elevated-1)); color: var(--fg-primary); font-size: var(--type-note); line-height: var(--type-note-leading); }
+  .lucy-chart-note .lucy-read-spark { color: var(--pulse); padding-top: 2px; }
+  .lucy-chart-note.is-quiet { background: var(--bg-card-2); color: var(--fg-secondary); }
+  .stack { display: grid; gap: var(--space-3); }
+  .week-blocks { display: block; width: 100%; margin-top: 6px; }
+  /* the rides of a month, as a calendar */
+  .ride-cal { display: grid; gap: var(--space-4); }
+  .ride-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .ride-cal-dow { text-align: center; padding-bottom: 2px; }
+  .ride-cal-day { display: grid; align-content: start; gap: 1px; min-height: 58px; padding: 6px; border: 0; border-radius: 10px; background: var(--bg-card-2); color: var(--fg-tertiary); font: inherit; font-size: 10px; line-height: 14px; text-align: left; }
+  .ride-cal-day b { font-weight: 500; font-size: 12px; color: var(--fg-secondary); }
+  .ride-cal-day.is-out { background: transparent; }
+  .ride-cal-day.is-ahead { background: transparent; box-shadow: inset 0 0 0 1px var(--border-light); }
+  .ride-cal-day.has-ride { cursor: pointer; background: color-mix(in srgb, var(--sport, var(--c-sky)) 14%, var(--bg-card-2)); color: var(--fg-primary); }
+  .ride-cal-day.has-ride:hover { background: color-mix(in srgb, var(--sport, var(--c-sky)) 24%, var(--bg-card-2)); }
+  .ride-cal-day.has-ride span { font-weight: 600; }
+  .ride-cal-day.is-picked { outline: 2px solid var(--pulse); outline-offset: -2px; }
+  .ride-cal-day small { color: var(--fg-secondary); font-size: 10px; }
+  .ride-cal-day em { font-style: normal; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ride-cal:not(.is-inline) .ride-cal-day em { display: none; }
+  .ride-cal-card { padding: var(--card-pad, 16px); }
+  .ride-cal.is-inline .ride-cal-day { min-height: 62px; }
+  @media (max-width: 767px) { .ride-cal-day em { display: none; } .ride-cal.is-inline .ride-cal-day { min-height: 52px; padding: 4px 5px; } }
+  /* a session without steps: no picture, only its words */
+  .lucy-session.is-plain .lucy-session-media { display: none; }
+  .lucy-session-inline-state { display: none; }
+  @media (max-width: 767px) { .lucy-session-inline-state { display: inline-flex; } }
+  /* the month of the ride calendar, centred */
+  .ride-cal > .lucy-stepper { justify-self: center; width: min(100%, 360px); }
+  .ride-cal > .lucy-stepper > span { flex: 1; text-align: center; }
+  /* Lucy's read of a ride, before it is written */
+  .ride-ask { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5, 20px); }
+  .ride-ask > div:not(.lucy-tile) { flex: 1; display: grid; gap: 2px; }
+  .ride-ask > .lucy-tile { flex: none; color: var(--pulse); }
+  .ride-ask .lucy-read-spark svg { width: 20px; height: 20px; }
+  @media (max-width: 767px) { .ride-ask { flex-wrap: wrap; } .ride-ask > .lucy-button { width: 100%; justify-content: center; } }
+  /* a day's sessions: each card beside its steps or exercises */
+  .day-session { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+  .day-session.is-alone { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 899px) { .day-session { grid-template-columns: minmax(0, 1fr); } }
+  /* the Ride Profile: the activity card's lanes (ride-card.js brings their styles) in a card of this page */
+  .rp-card { padding: var(--space-4); }
+  @media (max-width: 767px) { .rp-card { padding: var(--space-3); } }
+  /* chapters: a quiet title over each part of a page */
+  .lucy-chapter { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: var(--space-3, 12px); }
+  .lucy-chapter h3 { margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-secondary); }
+  .lucy-chapter p { margin: 0; font-size: 12px; line-height: 16px; color: var(--fg-tertiary); }
+  /* the way to ask Lucy for a read, before there is one: one quiet line */
+  .read-ask { display: flex; align-items: center; gap: var(--space-3, 12px); padding: var(--space-3, 12px) var(--space-4, 16px); }
+  .read-ask > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .read-ask-mark { color: var(--pulse); display: inline-flex; flex: none; }
+  .read-ask-mark svg { width: 18px; height: 18px; }
+  .read-ask-title { font-weight: 500; color: var(--fg-primary); font-size: 14px; line-height: 20px; }
+  .read-ask-line { color: var(--fg-tertiary); font-size: 12px; line-height: 16px; }
+  .read-ask > .lucy-button { flex: none; }
+  .read-ask > .lucy-button .lucy-read-spark svg { width: 14px; height: 14px; }
+  @media (max-width: 767px) { .read-ask-line { display: none; } }
+  /* a session card without its picture keeps the card's own space above its title */
+  .lucy-session.is-plain .lucy-session-body { padding-top: var(--card-pad); }
+  /* labels drawn over a chart: strong ones legible, and a halo where they cross lines and fills */
+  .lucy-chart-label.is-strong { font-weight: 600; fill: var(--fg-secondary); }
+  .lucy-chart .lucy-chart-label.is-strong { paint-order: stroke; stroke: var(--bg-elevated-1); stroke-width: 3px; stroke-linejoin: round; }
+  .lucy-row[aria-current="true"] { background: color-mix(in srgb, var(--pulse) 6%, transparent); }
+  /* the Calendar takes the wide column, and so does an activity opened from it */
+  body[data-place="cal"] .col { max-width: var(--page-column-wide); }
+  /* coach: Lucy's reads and the buttons that ask her for one are the rider's own, so a coach's view leaves them out */
+  .lucy-read-sec, .lucy-mini-button[aria-label^="Ask"] { display: none !important; }
+  /* coach: the rider shown, picked in the navigation, under Lucy's lockup */
+  .coach-who { padding: 0 0 var(--space-4); }
+  .coach-who .lucy-dropdown, .coach-who .lucy-select { width: 100%; }
+  /* coach: an activity opened from the Calendar: the Calendar is its picker, so the rider page's calendar of
+     rides stays out */
+  .cal-act > .sec:has(.ride-cal-card) { display: none; }
+  /* coach: a chart of the Overview in its card, its legend under it */
+  .r-card { padding: var(--card-pad); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+</style>
+</head>
+<body class="lucy-page">
+<div class="shell">
+  <aside class="side"><nav class="lucy-sidebar" aria-label="Pages"><div class="lucy-side-title" id="side-title"></div><div class="lucy-side-rows" id="side-rows"></div></nav></aside>
+  <main class="col">
+    <div id="zv-host" class="lucy-callout is-watch" hidden><div class="lucy-tile is-watch" aria-hidden="true"></div><div><span></span> <button type="button" class="lucy-button is-s">Allow</button></div></div>
+    <div class="lucy-pagehead-flow" data-page="today" hidden></div>
+    <div class="lucy-pagehead-flow" data-page="cal" hidden></div>
+    <div class="lucy-pagehead-flow" data-page="coach" hidden></div>
+    <div class="lucy-pagehead-flow" data-page="goal" hidden></div>
+    <div class="lucy-pagehead-flow" data-page="week" hidden></div>
+    <div class="lucy-pagehead-flow" data-page="form" hidden></div>
+    <div class="lucy-pagehead-flow" data-page="sleep" hidden></div>
+    <div class="lucy-pagehead-flow" data-page="ride" hidden></div>
+    <div class="lucy-pagehead-flow" data-page="fuel" hidden></div>
+  </main>
+</div>
+<div class="foot"><nav class="lucy-bottom-bar" aria-label="Pages" id="bottom"></nav></div>
+<script src="chart-shapes.js"></script>
+<script src="chart-draw.js"></script>
+<script src="parts.js"></script>
+<script src="table.js"></script>
+<script src="icons.js"></script>
+<script src="d3.min.js"></script>
+<script src="host.js"></script>
+<script src="core.js"></script>
+<script src="plan.js"></script>
+<script src="cp.js"></script>
+<!-- coach: the rider page, read for one of the coach's riders (before act.js and cal.js: they read window.COACH) -->
+<script src="rider-icons.js"></script>
+<script src="rider.js"></script>
+<script src="coach-words.js"></script>
+<script src="coach-mode.js"></script>
+<script src="act.js"></script>
+<script src="cal.js"></script>
+<script src="coach-library.js"></script>
+<script src="live.js"></script>
+</body>
+</html>

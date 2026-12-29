@@ -1,0 +1,43 @@
+/* The layout of the coach's view: its own, from the spacing and device tokens. No Lucy class is restyled. */
+
+[hidden] { display: none !important; }
+
+/* the view: the pages in a sidebar beside the page on a desktop, in a bottom bar under it on a phone */
+.app { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; }
+.tabbar { position: fixed; left: var(--page-gutter); right: var(--page-gutter); bottom: var(--space-4); z-index: 50; }
+@media (min-width: 768px) { .app { grid-template-columns: auto minmax(0, 1fr); } .tabbar { display: none; } }
+@media (max-width: 767.98px) { .side { display: none; } }
+
+/* One column for every page of the view, so the head never moves: 1200px for a coach's dense view, the
+   gutter inside. Every part reaches the column's edge. */
+.frame { width: 100%; max-width: var(--page-column-wide); margin-inline: auto; min-width: 0; }
+.page { box-sizing: border-box; width: 100%; padding: 0 var(--page-gutter) var(--space-16); }
+@media (max-width: 767.98px) { .page { padding-bottom: calc(62px + var(--space-8) + var(--space-4)); } }
+
+/* The count of a page with one part, at the head's end before the choices: set as a section heading's
+   count is (lucy-section's second child). */
+.ph-count { font-size: var(--type-note); line-height: var(--type-note-leading); font-weight: 500; color: var(--fg-primary); white-space: nowrap; }
+
+/* a section: its heading, then its part, 12px apart (all other room is the flow's) */
+.section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+
+/* The head's buttons: words and icon on a desktop (is-desktop, hidden on a phone by next.css), the icon
+   alone beside the title on a phone. */
+@media (min-width: 768px) { .lucy-pagehead-side > .is-phone { display: none; } }
+
+/* Compare: a chart in its card, its legend under it; a rider's name after the dot of the rider's colour */
+.cmp-card { padding: var(--card-pad); }
+.cmp-plot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.cmp-who { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* Rider: a chart in its card, its legend under it */
+.r-card { padding: var(--card-pad); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+
+/* what the page says while it reads Lucy, or when it can't: where the head would stand */
+#cv-status { padding-top: calc(var(--space-3) * 2); }
+
+/* Rider: the rider's own Lucy over the whole page; the squad's navigation steps back while it shows */
+#rider-frame { display: none; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg-base); z-index: 100; }
+.is-riding #rider-frame { display: block; }
+.is-riding .app { display: none; }

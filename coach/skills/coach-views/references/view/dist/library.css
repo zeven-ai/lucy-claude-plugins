@@ -1,0 +1,88 @@
+/* The Library's layout: its own, from the spacing tokens, as squad.css is. Lucy's parts keep their look; the
+   few lines on a Lucy class below only size a part to its place (a text area's height, a select's arrow). */
+
+.lib-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+.lib-page > * { min-width: 0; }
+.lib-page .section + .section, .lib-results > .section + .section { margin-top: 0; }
+.lib-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+.lib-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lib-grow { flex: 1 1 0; min-width: 0; }
+.lib-grow2 { flex: 2 1 0; min-width: 0; }
+.lib-quiet { color: var(--fg-secondary); }
+.lib-pad { padding: var(--card-pad); }
+
+/* the library: search, then sport and folder on one line */
+.lib-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.lib-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.lib-filters .lib-select { width: auto; min-width: 220px; }
+
+/* the workouts as Lucy's session cards, as many to a row as the column has room for */
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); }
+.lib-card { display: block; color: inherit; text-decoration: none; border-radius: var(--card-radius); min-width: 0; }
+.lib-card > .lucy-session { height: 100%; transition: transform 120ms ease; }
+.lib-card:hover > .lucy-session { transform: translateY(-1px); }
+.lib-card:focus-visible { outline: 2px solid var(--pulse); outline-offset: 2px; }
+
+/* a native select in a Lucy field: the field's look, Lucy's caret at its end */
+.lib-select { display: flex; align-items: center; gap: var(--space-2); position: relative; cursor: pointer; }
+.lib-select > select { flex: 1; min-width: 0; appearance: none; -webkit-appearance: none; border: 0; outline: 0; cursor: pointer; height: 100%; }
+.lib-select > .lucy-icon { width: 16px; height: 16px; color: var(--fg-secondary); pointer-events: none; flex-shrink: 0; }
+.lib-select > select option { color: var(--fg-primary); background: var(--bg-surface); }
+
+/* one workout */
+.lib-structure { height: 120px; width: 100%; }
+.lib-words { display: grid; gap: var(--space-3); }
+.lib-words p { white-space: pre-wrap; }
+.lib-private { display: inline-flex; align-items: center; gap: var(--space-1); }
+.lib-private .lucy-icon { width: 14px; height: 14px; }
+
+/* the editor */
+.lib-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.lib-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.lib-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+@media (min-width: 768px) { .lib-two { grid-template-columns: auto minmax(0, 1fr); align-items: start; } }
+.lib-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); justify-content: space-between; }
+.lib-area.lucy-field { height: auto; padding-block: var(--space-3); align-items: stretch; display: flex; }
+.lib-area > textarea { width: 100%; resize: vertical; border: 0; outline: 0; min-height: 3lh; line-height: 1.45; }
+.lib-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.lib-step { padding: var(--space-3); display: grid; gap: var(--space-2); }
+.lib-step.is-repeat { border-left: 3px solid var(--c-warm); }
+.lib-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lib-step-head > .lucy-icon { width: 18px; height: 18px; color: var(--c-warm); }
+.lib-step-sub { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: var(--space-2); padding-left: var(--space-2); }
+.lib-step-in { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; }
+.lib-step-in > .lib-select { width: 140px; }
+.lib-num { width: 112px; display: flex; align-items: center; gap: var(--space-1); }
+.lib-num > input { width: 100%; min-width: 0; border: 0; outline: 0; }
+.lib-num > .lucy-caption { white-space: nowrap; }
+.lib-tools { display: flex; gap: var(--space-1); margin-left: auto; }
+.lib-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); justify-content: flex-end; }
+.lib-actions.is-start { justify-content: flex-start; }
+.lib-save { padding-top: var(--space-4); border-top: 1px solid var(--border-light); }
+.lib-words-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+@media (max-width: 767.98px) {
+  .lib-step-sub { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+  .lib-num { width: calc(50% - var(--space-1)); }
+  .lib-step-in > .lib-select { width: 100%; }
+  .lib-step-in { flex-basis: 100%; }
+  .lib-step.is-repeat .lib-step-head > .lib-num { width: 112px; }
+}
+
+/* giving a workout: a dialog over the page */
+.lib-dialog { width: min(440px, calc(100vw - 2 * var(--page-gutter))); }
+.lib-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--card-pad); padding-top: 0; }
+.lib-out:empty { display: none; }
+.lib-out { display: grid; gap: var(--space-2); }
+.lib-copy { width: 100%; border: 0; outline: 0; resize: none; font-family: var(--font-mono, monospace); font-size: 12px; line-height: 1.4; }
+
+/* import */
+.lib-drop { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-5) var(--card-pad); cursor: pointer; border: 1px dashed var(--border-strong); min-height: 140px; }
+.lib-drop.is-over { border-color: var(--pulse); background: color-mix(in srgb, var(--pulse) 8%, transparent); }
+.lib-drop-words { display: grid; gap: var(--space-1); }
+.lib-pick { cursor: pointer; }
+.lib-mini { width: 160px; height: 36px; flex-shrink: 0; }
+.lib-strong { color: var(--fg-primary); }
+@media (max-width: 767.98px) { .lib-mini { display: none; } }
+.lib-add { justify-content: space-between; align-items: end; }
+.lib-add:empty { display: none; }
+.lib-add .lib-field { max-width: 320px; }

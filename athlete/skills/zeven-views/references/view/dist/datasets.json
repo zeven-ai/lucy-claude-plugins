@@ -1,0 +1,838 @@
+{
+ "checkin": {
+  "title": "Your goal",
+  "description": "Your goal and the days left to it, from Lucy's check-in.",
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Check_In",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {}
+    }
+   }
+  }
+ },
+ "pmc": {
+  "title": "Training load",
+  "description": "Fitness, fatigue, form and TSS per day for the last 120 days, from rides with power (the page adds your runs from Your load, day by day).",
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(date AS VARCHAR) AS date, CAST(round(ctl) AS INTEGER) AS ctl, CAST(round(atl) AS INTEGER) AS atl, CAST(round(ctl) AS INTEGER) - CAST(round(atl) AS INTEGER) AS tsb, CAST(round(tss) AS INTEGER) AS tss FROM pmc WHERE date >= current_date - 120 AND date <= current_date ORDER BY date DESC"
+     }
+    }
+   }
+  },
+  "langs": {
+   "sql": "sql"
+  }
+ },
+ "zones": {
+  "title": "Power zones per week",
+  "description": "Hours in each power zone per week on rides, the last 12 weeks.",
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(CAST(date_trunc('week', date) AS DATE) AS VARCHAR) AS week, zone, round(sum(seconds) / 3600.0, 2) AS hours FROM zones WHERE date >= current_date - 84 AND (sport = 'ride' OR sport LIKE '%cycl%') GROUP BY 1, 2 ORDER BY 1, 2"
+     }
+    }
+   }
+  },
+  "langs": {
+   "sql": "sql"
+  }
+ },
+ "bests": {
+  "title": "Best power",
+  "description": "Your best power at each duration in the last 90 days, the 90 days before, 12 months and ever, each with the day and ride it was set, and your last ride's power at each duration.",
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH l AS (SELECT arg_max(activity_id, date) AS id, max(date) AS d FROM power_curve WHERE sport = 'ride') SELECT p.duration_s, CAST(round(max(p.power_w) FILTER (WHERE p.date >= current_date - 90)) AS INTEGER) AS recent_w, CAST(arg_max(p.date, p.power_w) FILTER (WHERE p.date >= current_date - 90) AS VARCHAR) AS recent_date, CAST(arg_max(p.activity_id, p.power_w) FILTER (WHERE p.date >= current_date - 90) AS VARCHAR) AS recent_id, CAST(round(max(p.power_w)) AS INTEGER) AS best_w, CAST(arg_max(p.date, p.power_w) AS VARCHAR) AS best_date, CAST(arg_max(p.activity_id, p.power_w) AS VARCHAR) AS best_id, CAST(round(max(p.power_w) FILTER (WHERE p.date >= current_date - 365)) AS INTEGER) AS year_w, CAST(arg_max(p.date, p.power_w) FILTER (WHERE p.date >= current_date - 365) AS VARCHAR) AS year_date, CAST(arg_max(p.activity_id, p.power_w) FILTER (WHERE p.date >= current_date - 365) AS VARCHAR) AS year_id, CAST(round(max(p.power_w) FILTER (WHERE p.date < current_date - 90 AND p.date >= current_date - 180)) AS INTEGER) AS prev_w, CAST(round(max(p.power_w) FILTER (WHERE p.activity_id = l.id)) AS INTEGER) AS last_w, CAST(any_value(l.d) AS VARCHAR) AS last_date, CAST(any_value(l.id) AS VARCHAR) AS last_id FROM power_curve p, l WHERE p.sport = 'ride' GROUP BY 1 ORDER BY 1"
+     }
+    }
+   }
+  },
+  "langs": {
+   "sql": "sql"
+  }
+ },
+ "ride_profile": {
+  "title": "The picked ride, stretch by stretch",
+  "description": "The ride cut into about 180 equal stretches of time, each with its distance, altitude, speed, power and heart rate.",
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Activity_Replay",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "activity_id": "{{ride}}",
+      "sql": "WITH s AS (SELECT t_s, dt, km, speed_kmh, power_w, hr_bpm, alt_m, CAST(floor(t_s / greatest(5, ceil(max(t_s) OVER () / 180.0))) AS INTEGER) AS bin FROM samples) SELECT bin, round(min(t_s) / 60.0, 1) AS t_min, round(max(km), 2) AS km, round(avg(alt_m), 1) AS alt_m, round(sum(speed_kmh * dt) / nullif(sum(dt) FILTER (WHERE speed_kmh IS NOT NULL), 0), 1) AS speed_kmh, round(sum(power_w * dt) / nullif(sum(dt) FILTER (WHERE power_w IS NOT NULL), 0)) AS power_w, round(sum(hr_bpm * dt) / nullif(sum(dt) FILTER (WHERE hr_bpm IS NOT NULL), 0)) AS hr_bpm FROM s GROUP BY 1 ORDER BY 1 LIMIT 200"
+     }
+    }
+   },
+   "rules": {
+    "ride": {
+     "description": "Any one of the viewer's own activities, by its id",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  },
+  "langs": {
+   "sql": "sql"
+  }
+ },
+ "fuel": {
+  "title": "Carbs on your rides and runs",
+  "description": "Every ride with power and every run of 30 minutes or more in the last 90 days, with the carbs you logged on it; rides carry their intensity and load.",
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(a.id AS VARCHAR) AS id, CAST(a.date AS VARCHAR) AS date, any_value(a.title) AS title, any_value(a.sport) AS sport, round(coalesce(any_value(l.duration_recorded_s), coalesce(any_value(a.moving_s), any_value(a.duration_s))) / 3600.0, 2) AS hours, CAST(round(sum(m.carb_g)) AS INTEGER) AS carb_g, round(any_value(l.if_), 2) AS if_, CAST(round(any_value(l.tss)) AS INTEGER) AS tss, any_value(l.activity_id) IS NOT NULL AS powered, CAST(round(any_value(a.avg_hr_bpm)) AS INTEGER) AS hr, round(any_value(a.distance_km), 2) AS km FROM activities a LEFT JOIN load l ON l.activity_id = a.id LEFT JOIN meals m ON m.activity_id = a.id AND NOT coalesce(m.voided, false) WHERE coalesce(l.duration_recorded_s, a.moving_s, a.duration_s) >= 1800 AND a.date >= current_date - 90 AND (a.sport LIKE '%run%' OR l.activity_id IS NOT NULL) GROUP BY a.id, a.date ORDER BY 2 DESC LIMIT 200"
+     }
+    }
+   }
+  },
+  "langs": {
+   "sql": "sql"
+  }
+ },
+ "acts": {
+  "title": "Your activities",
+  "description": "Activities of 5 minutes or more this week and the 9 before, with when each started and where it came from. One recorded by two platforms over the same time is listed once.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH g AS (SELECT id, date, start_time, fam, CASE WHEN start_time IS NULL OR max(end_e) OVER w IS NULL OR epoch(start_time) >= max(end_e) OVER w THEN 1 ELSE 0 END AS brk FROM (SELECT id, date, start_time, CASE WHEN sport LIKE '%run%' THEN 'Run' WHEN sport LIKE '%ride%' OR sport LIKE '%cycl%' OR sport LIKE '%bik%' THEN 'Ride' ELSE 'Other' END AS fam, epoch(start_time) + coalesce(duration_s, moving_s, 0) AS end_e FROM activities WHERE date >= CAST(date_trunc('week', current_date) AS DATE) - 63) WINDOW w AS (PARTITION BY date, fam ORDER BY start_time NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)), h AS (SELECT id, fam, sum(brk) OVER (PARTITION BY date, fam ORDER BY start_time NULLS LAST, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS grp FROM g), u AS (SELECT a.id, a.title, a.sport, a.source, a.provider, a.date, a.start_time, a.distance_km, a.channels, l.tss, CASE WHEN coalesce(a.moving_s, a.duration_s, 0) < 0.5 * coalesce(l.duration_recorded_s, 0) THEN l.duration_recorded_s ELSE coalesce(a.moving_s, a.duration_s) END AS secs, row_number() OVER (PARTITION BY a.date, h.fam, h.grp ORDER BY (l.tss IS NOT NULL) DESC, (coalesce(a.channels, '') <> '') DESC, greatest(coalesce(a.moving_s, a.duration_s, 0), coalesce(l.duration_recorded_s, 0)) DESC) AS rn FROM activities a JOIN h ON h.id = a.id LEFT JOIN load l ON l.activity_id = a.id) SELECT CAST(id AS VARCHAR) AS id, NULLIF(trim(title), '') AS title, sport, CASE WHEN source LIKE 'garmin%' OR upper(coalesce(provider, '')) = 'GARMIN' THEN 'Garmin' WHEN source = 'strava_export' THEN 'Strava' WHEN source = 'tp_export' THEN 'TrainingPeaks' WHEN source = 'athlete_reported' THEN 'Chat' WHEN provider IS NOT NULL THEN provider ELSE 'Zeven' END AS plat, CAST(date AS VARCHAR) AS date, round(secs / 3600.0, 2) AS hours, CASE WHEN distance_km >= 0.1 THEN round(distance_km, 1) END AS km, CAST(round(tss) AS INTEGER) AS tss, coalesce(channels, '') <> '' AS has_rec, strftime(start_time, '%Y-%m-%dT%H:%MZ') AS start_utc FROM u WHERE rn = 1 AND secs >= 300 ORDER BY date DESC, start_time DESC NULLS LAST LIMIT 400"
+     }
+    }
+   }
+  }
+ },
+ "weeks": {
+  "title": "Your weeks",
+  "description": "Hours per week for rides, runs and everything else over the last 26 weeks, as Lucy totals them.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(CAST(date_trunc('week', make_date(iso_year, 1, 4)) AS DATE) + (iso_week - 1) * 7 AS VARCHAR) AS week, CASE WHEN sport LIKE '%run%' THEN 'run' WHEN sport LIKE '%ride%' OR sport LIKE '%cycl%' OR sport LIKE '%bik%' THEN 'ride' ELSE 'other' END AS fam, round(sum(hours), 2) AS hours FROM sport_weeks WHERE make_date(iso_year, 1, 4) + (iso_week - 1) * 7 >= current_date - 189 GROUP BY 1, 2 ORDER BY 1 DESC"
+     }
+    }
+   }
+  }
+ },
+ "plan": {
+  "title": "Your plan with Lucy",
+  "description": "Sessions on your plan from 10 weeks ago to 6 weeks ahead, with what each is for, how to ride it and how it went.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(c.planned_date AS VARCHAR) AS date, c.sport, c.name, c.is_key_session AS is_key, CAST(round(c.est_tss) AS INTEGER) AS tss, c.verdict, p.block, p.week_intent, p.purpose, p.description FROM plan_compliance c LEFT JOIN plan_sessions p ON p.id = c.session_id WHERE c.planned_date >= current_date - 70 AND c.planned_date <= current_date + 42 ORDER BY c.planned_date, c.name"
+     }
+    }
+   }
+  }
+ },
+ "plan_blocks": {
+  "title": "The blocks your plan holds",
+  "description": "Each training block in your plan with Lucy from last week on: when it starts and ends, how many sessions and its estimated TSS.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT block, CAST(min(week_start) AS VARCHAR) a, CAST(max(week_start) + 6 AS VARCHAR) b, count(*) n, sum(est_tss) tss FROM plan_sessions WHERE status <> 'superseded' AND planned_date >= current_date - 7 GROUP BY 1 ORDER BY 2"
+     }
+    }
+   }
+  }
+ },
+ "nights": {
+  "title": "Your nights in detail",
+  "description": "Each night of the last 90: bed and wake time, hours asleep, time in each stage, HRV, resting heart rate, oxygen and breathing, with the band of your own 28 nights before it.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(s.date AS VARCHAR) AS date, CAST(s.start_ts AS VARCHAR) AS bed, CAST(s.end_ts AS VARCHAR) AS wake, round(s.asleep_h, 2) AS asleep_h, CAST(s.deep_s AS INTEGER) AS deep_s, CAST(s.light_s AS INTEGER) AS light_s, CAST(s.rem_s AS INTEGER) AS rem_s, CAST(s.awake_s AS INTEGER) AS awake_s, CAST(round(s.efficiency * 100) AS INTEGER) AS eff, CAST(round(s.hrv_rmssd_ms) AS INTEGER) AS hrv, CAST(round(s.rhr_bpm) AS INTEGER) AS rhr, s.sleep_score AS score, round(s.spo2_avg_pct, 1) AS spo2, round(s.breaths_avg_min, 1) AS breaths, round(w.hrv_mean_28n, 1) AS hrv_mean, round(w.hrv_sd_28n, 1) AS hrv_sd, round(w.rhr_mean_28n, 1) AS rhr_mean, round(w.rhr_sd_28n, 1) AS rhr_sd, round(w.asleep_mean_28n, 2) AS asleep_mean, w.window_nights AS n28 FROM sleep s LEFT JOIN wellness_baseline w ON w.date = s.date WHERE s.date >= current_date - 90 ORDER BY s.date DESC"
+     }
+    }
+   }
+  }
+ },
+ "ride": {
+  "title": "The picked ride",
+  "description": "The ride's numbers and the FTP of that day, one row per power zone with the time spent in it.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(a.id AS VARCHAR) AS id, a.title, a.sport, a.source, a.provider, CAST(a.date AS VARCHAR) AS date, printf('%d:%02d', CAST(coalesce(a.moving_s, a.duration_s, 0) AS BIGINT) // 3600, (CAST(coalesce(a.moving_s, a.duration_s, 0) AS BIGINT) % 3600) // 60) AS time, CASE WHEN a.distance_km >= 0.1 THEN round(a.distance_km, 1) END AS km, CASE WHEN a.ascent_m > 0 THEN CAST(round(a.ascent_m) AS INTEGER) END AS ascent_m, CAST(round(l.np_w) AS INTEGER) AS np_w, round(l.if_, 2) AS if_, CAST(round(l.tss) AS INTEGER) AS tss, CAST(round(l.work_kj) AS INTEGER) AS work_kj, CAST(round(a.avg_hr_bpm) AS INTEGER) AS avg_hr, CASE WHEN a.distance_km >= 0.1 THEN round(a.max_speed_kmh, 1) END AS max_kmh, l.matches_count AS matches, CAST(round(l.ftp_at_activity_w) AS INTEGER) AS ftp, z.zone, z.seconds FROM activities a LEFT JOIN load l ON l.activity_id = a.id LEFT JOIN zones z ON z.activity_id = a.id WHERE CAST(a.id AS VARCHAR) = '{{ride}}' ORDER BY z.zone"
+     }
+    }
+   },
+   "rules": {
+    "ride": {
+     "description": "Any one of the viewer's own activities, by its id",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  }
+ },
+ "ride_curve": {
+  "title": "The picked ride's power curve",
+  "description": "The ride's best power from 1 second to 2 hours, beside your best at each duration over the last 90 days and ever.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT c.duration_s, CAST(round(c.power_w) AS INTEGER) AS power_w, CAST(round(b.best_90d) AS INTEGER) AS best_90d_w, CAST(round(b.best_ever) AS INTEGER) AS best_ever_w FROM power_curve c LEFT JOIN (SELECT duration_s, max(power_w) FILTER (WHERE date >= current_date - 90) AS best_90d, max(power_w) AS best_ever FROM power_curve WHERE sport = 'ride' GROUP BY 1) b ON b.duration_s = c.duration_s WHERE CAST(c.activity_id AS VARCHAR) = '{{ride}}' ORDER BY c.duration_s"
+     }
+    }
+   },
+   "rules": {
+    "ride": {
+     "description": "Any one of the viewer's own activities, by its id",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  }
+ },
+ "ride_buckets": {
+  "title": "The picked ride's power bands",
+  "description": "Seconds the ride spent in each 50 W band of power.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT band_low_w, CAST(seconds AS INTEGER) AS seconds FROM power_buckets WHERE CAST(activity_id AS VARCHAR) = '{{ride}}' ORDER BY band_low_w"
+     }
+    }
+   },
+   "rules": {
+    "ride": {
+     "description": "Any one of the viewer's own activities, by its id",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  }
+ },
+ "ride_peers": {
+  "title": "Your rides with power, the last 6 months",
+  "description": "Each ride's NP, average heart rate, watts per beat (NP ÷ heart rate), intensity, TSS and length.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(a.id AS VARCHAR) AS id, CAST(a.date AS VARCHAR) AS date, a.title, a.sport, CAST(l.np_w AS INTEGER) AS np_w, CAST(round(a.avg_hr_bpm) AS INTEGER) AS hr, round(l.np_w / a.avg_hr_bpm, 2) AS ef, round(l.if_, 2) AS if_, CAST(round(l.tss) AS INTEGER) AS tss, round(l.duration_recorded_s / 3600.0, 2) AS hours FROM load l JOIN activities a ON a.id = l.activity_id WHERE l.date >= current_date - 180 AND a.avg_hr_bpm > 0 AND l.np_w > 0 AND l.duration_recorded_s >= 1800 ORDER BY l.date DESC LIMIT 200"
+     }
+    }
+   }
+  }
+ },
+ "food": {
+  "title": "What you eat",
+  "description": "Each logged day of the last six weeks: energy with its estimate range, carbohydrate, protein, fat, meals, whether the day is complete, the work your power meter measured, carbs on the bike and your weight.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(day AS VARCHAR) AS day, CAST(round(kcal_mid) AS INTEGER) AS kcal_mid, CAST(round(kcal_low) AS INTEGER) AS kcal_low, CAST(round(kcal_high) AS INTEGER) AS kcal_high, CAST(round(carb_g) AS INTEGER) AS carb_g, CAST(round(protein_g) AS INTEGER) AS protein_g, CAST(round(fat_g) AS INTEGER) AS fat_g, n_meals, complete, CAST(round(work_kj) AS INTEGER) AS work_kj, CAST(round(fuel_carb_g) AS INTEGER) AS fuel_carb_g, weight_kg FROM nutrition_daily WHERE day >= current_date - 42 ORDER BY day"
+     }
+    }
+   }
+  }
+ },
+ "meals": {
+  "title": "Your meals",
+  "description": "Every meal logged in the last six weeks with its local time, the kind of meal, its estimated energy, carbohydrate, protein and fat, and whether it was eaten on the bike.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(day AS VARCHAR) AS day, strftime(timezone('{{TZ}}', eaten_at), '%H:%M') AS t, slot, CAST(round(kcal_mid) AS INTEGER) AS kcal, CAST(round(carb_g) AS INTEGER) AS carb, CAST(round(protein_g) AS INTEGER) AS prot, CAST(round(fat_g) AS INTEGER) AS fat, activity_id IS NOT NULL AS ride, description, CAST(round(kcal_low) AS INTEGER) AS kcal_low, CAST(round(kcal_high) AS INTEGER) AS kcal_high, coalesce(has_photo, false) AS photo FROM meals WHERE day >= current_date - 42 AND NOT coalesce(voided, false) ORDER BY eaten_at"
+     }
+    }
+   }
+  }
+ },
+ "goal_shape": {
+  "title": "Your shape for the goal",
+  "description": "Six things a long road race asks for (fitness, weekly hours, longest ride, best 20 min, best 5 min, best 15 s): the last 6 weeks, the 6 weeks before, and your best of the last 12 months.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH pc AS (SELECT date, duration_s, power_w FROM power_curve WHERE sport = 'ride' AND duration_s IN (15, 300, 1200) AND date >= current_date - 365), pw AS (SELECT duration_s, max(power_w) FILTER (WHERE date > current_date - 42) now_v, max(power_w) FILTER (WHERE date <= current_date - 42 AND date > current_date - 84) prev_v, max(power_w) best FROM pc GROUP BY 1), lr AS (SELECT max(coalesce(moving_s, duration_s)) FILTER (WHERE date > current_date - 42) / 3600.0 now_v, max(coalesce(moving_s, duration_s)) FILTER (WHERE date <= current_date - 42 AND date > current_date - 84) / 3600.0 prev_v, max(coalesce(moving_s, duration_s)) / 3600.0 best FROM activities WHERE sport = 'ride' AND date >= current_date - 365), ct AS (SELECT max(ctl) FILTER (WHERE date = (SELECT max(date) FROM pmc)) now_v, max(ctl) FILTER (WHERE date = current_date - 42) prev_v, max(ctl) best FROM pmc WHERE date >= current_date - 365), wk AS (SELECT make_date(iso_year, 1, 4) + (iso_week - 1) * 7 AS w, sum(hours) h FROM sport_weeks WHERE make_date(iso_year, 1, 4) + (iso_week - 1) * 7 >= current_date - 372 GROUP BY 1), vol AS (SELECT avg(h) FILTER (WHERE w > current_date - 35 AND w <= current_date - 7) now_v, avg(h) FILTER (WHERE w > current_date - 77 AND w <= current_date - 49) prev_v FROM wk), vb AS (SELECT max(a) best FROM (SELECT avg(h) OVER (ORDER BY w ROWS 3 PRECEDING) a FROM wk)) SELECT 'sprint' axis, round(now_v) now_v, round(prev_v) prev_v, round(best) best FROM pw WHERE duration_s = 15 UNION ALL SELECT 'vo2', round(now_v), round(prev_v), round(best) FROM pw WHERE duration_s = 300 UNION ALL SELECT 'threshold', round(now_v), round(prev_v), round(best) FROM pw WHERE duration_s = 1200 UNION ALL SELECT 'endurance', round(now_v, 1), round(prev_v, 1), round(best, 1) FROM lr UNION ALL SELECT 'fitness', round(now_v), round(prev_v), round(best) FROM ct UNION ALL SELECT 'volume', round(now_v, 1), round(prev_v, 1), round(best, 1) FROM vol, vb"
+     }
+    }
+   }
+  }
+ },
+ "goal_months": {
+  "title": "Twelve months of progress",
+  "description": "Month by month over the last 12: your best 15 s, 5 min and 20 min power, hours of training and fitness at the end of the month.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH m AS (SELECT CAST(d AS DATE) AS m FROM generate_series(date_trunc('month', current_date) - INTERVAL 11 MONTH, date_trunc('month', current_date), INTERVAL 1 MONTH) t(d)), pc AS (SELECT CAST(date_trunc('month', date) AS DATE) m, max(power_w) FILTER (WHERE duration_s = 15) p15, max(power_w) FILTER (WHERE duration_s = 300) p5m, max(power_w) FILTER (WHERE duration_s = 1200) p20 FROM power_curve WHERE sport = 'ride' AND date >= current_date - 365 GROUP BY 1), hr AS (SELECT CAST(date_trunc('month', date) AS DATE) m, round(sum(coalesce(moving_s, duration_s)) / 3600.0, 1) h, round(sum(coalesce(moving_s, duration_s)) FILTER (WHERE sport = 'ride') / 3600.0, 1) h_ride FROM activities WHERE date >= current_date - 365 GROUP BY 1), ct AS (SELECT CAST(date_trunc('month', date) AS DATE) m, round(arg_max(ctl, date)) ctl_end FROM pmc WHERE date >= current_date - 365 GROUP BY 1) SELECT CAST(m.m AS VARCHAR) AS mon, round(p15) p15, round(p5m) p5m, round(p20) p20, h, h_ride, ctl_end FROM m LEFT JOIN pc USING (m) LEFT JOIN hr USING (m) LEFT JOIN ct USING (m) ORDER BY m.m"
+     }
+    }
+   }
+  }
+ },
+ "cal": {
+  "title": "Your calendar today",
+  "description": "Today's events from your Google Calendar: title, start and end only.",
+  "source": {
+   "kind": "call",
+   "connector": "Google Calendar",
+   "tool": "list_events",
+   "args": {
+    "startTime": "{{day}}T00:00:00",
+    "endTime": "{{day}}T23:59:59",
+    "orderBy": "startTime",
+    "pageSize": 50
+   },
+   "rules": {
+    "day": {
+     "description": "Any one day of the viewer's own calendar",
+     "pattern": "^[0-9]{4}-[01][0-9]-[0-3][0-9]$"
+    }
+   }
+  }
+ },
+ "upnext": {
+  "title": "Your plan ahead, step by step",
+  "description": "Every session on your plan from today on, with its steps (minutes and %FTP), what each step is for, and the exercises of a gym session.",
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Up_Next",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {}
+    }
+   }
+  }
+ },
+ "reads": {
+  "title": "Lucy's reads",
+  "description": "What Lucy wrote about your days, rides, charts and goal, saved here for you alone.",
+  "source": {
+   "kind": "store",
+   "path": "data/users/me/lucy/reads"
+  }
+ },
+ "asks": {
+  "title": "What you asked Lucy",
+  "description": "The days, rides, charts and plans you asked Lucy to read, saved here for you alone.",
+  "source": {
+   "kind": "store",
+   "path": "data/users/me/lucy/asks"
+  }
+ },
+ "cp_fit": {
+  "title": "Critical Power now",
+  "description": "Your best power from 1 minute to 1 hour over the last 90 days, with the CP and W′ fitted on your best 3 to 20 minutes and how sure each is, the model's power at each duration, how far each best sits from it, and whether the fit is good.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH pc AS (SELECT duration_s, power_w, date, title, activity_id, row_number() OVER (PARTITION BY duration_s ORDER BY power_w DESC, date DESC) rn FROM power_curve WHERE sport = 'ride' AND date > current_date - 90 AND duration_s BETWEEN 60 AND 3600), b AS (SELECT duration_s, power_w, date, title, activity_id, duration_s BETWEEN 180 AND 1200 AS in_fit FROM pc WHERE rn = 1), f AS (SELECT regr_slope(power_w * duration_s, duration_s) cp, regr_intercept(power_w * duration_s, duration_s) wp, regr_slope(power_w, 1.0 / duration_s) wp_inv, regr_intercept(power_w, 1.0 / duration_s) cp_inv, regr_count(power_w * duration_s, duration_s) n, regr_sxx(power_w * duration_s, duration_s) sxx, regr_syy(power_w * duration_s, duration_s) syy, regr_sxy(power_w * duration_s, duration_s) sxy, regr_avgx(power_w * duration_s, duration_s) ax FROM b WHERE in_fit), e AS (SELECT *, sqrt(greatest(syy - sxy * sxy / sxx, 0) / CASE WHEN n > 2 THEN CAST(n AS BIGINT) - 2 END / sxx) se_cp, sqrt(greatest(syy - sxy * sxy / sxx, 0) / CASE WHEN n > 2 THEN CAST(n AS BIGINT) - 2 END * (1.0 / n + ax * ax / sxx)) se_wp FROM f), k AS (SELECT count(*) FILTER (WHERE date > current_date - 90) nride, arg_max(ftp_at_activity_w, date) FILTER (WHERE ftp_at_activity_w IS NOT NULL) ftp_now FROM load), r AS (SELECT b.*, e.*, k.*, b.power_w - (e.cp + e.wp / b.duration_s) AS res, coalesce(e.wp > 0 AND e.n >= 8 AND e.se_wp <= 0.1 * e.wp, false) AS firm, coalesce(e.cp BETWEEN 80 AND 500 AND e.wp BETWEEN 5000 AND 40000, false) AS kept FROM b, e, k) SELECT duration_s, CAST(round(power_w) AS INTEGER) power_w, CAST(date AS VARCHAR) date, title, CAST(activity_id AS VARCHAR) id, in_fit, round(cp, 1) cp, round(wp / 1000, 1) wp_kj, round(se_cp, 1) se_cp_w, round(se_wp / 1000, 1) se_wp_kj, round(cp_inv, 1) cp_inv, round(wp_inv / 1000, 1) wp_inv_kj, round(cp + wp / duration_s, 1) model_w, round(res, 1) res_w, round(sqrt(avg(res * res) FILTER (WHERE in_fit) OVER ()), 1) see_w, CAST(max(date) FILTER (WHERE in_fit) OVER () AS VARCHAR) newest_effort, current_date - max(date) FILTER (WHERE in_fit) OVER () effort_age_d, count(DISTINCT activity_id) FILTER (WHERE in_fit) OVER () fit_n, nride, CAST(round(ftp_now) AS INTEGER) ftp_now, CASE WHEN firm AND kept AND nride >= 10 THEN 'good' ELSE 'weak' END fit, CASE WHEN nride < 10 THEN 'rides' WHEN NOT firm THEN 'wprime' WHEN NOT kept THEN 'range' END why FROM r ORDER BY duration_s"
+     }
+    }
+   }
+  }
+ },
+ "cp_hist": {
+  "title": "Critical Power over time",
+  "description": "CP and W′ fitted on the 90 days before each month since your first ride with power, with how sure each is, the rides with power, the FTP Lucy used and whether the fit is good or weak.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH an AS (SELECT CAST(unnest(generate_series(CAST(date_trunc('month', (SELECT min(date) FROM power_curve WHERE sport = 'ride')) AS TIMESTAMP) + INTERVAL 1 MONTH, CAST(current_date AS TIMESTAMP), INTERVAL 1 MONTH)) AS DATE) a UNION SELECT current_date), m AS (SELECT an.a, p.duration_s t, max(p.power_w) pw, arg_max(p.date, p.power_w) pd, arg_max(p.activity_id, p.power_w) pid FROM an JOIN power_curve p ON p.sport = 'ride' AND p.date > an.a - 90 AND p.date <= an.a AND p.duration_s IN (180, 240, 300, 360, 420, 480, 540, 600, 720, 900, 1080, 1200) GROUP BY 1, 2), f AS (SELECT a, regr_slope(pw * t, t) cp, regr_intercept(pw * t, t) wp, regr_count(pw * t, t) n, regr_sxx(pw * t, t) sxx, regr_syy(pw * t, t) syy, regr_sxy(pw * t, t) sxy, regr_avgx(pw * t, t) ax, max(pd) newest, count(DISTINCT pid) nfit FROM m GROUP BY 1), g AS (SELECT *, sqrt(greatest(syy - sxy * sxy / sxx, 0) / CASE WHEN n > 2 THEN CAST(n AS BIGINT) - 2 END / sxx) se_cp, sqrt(greatest(syy - sxy * sxy / sxx, 0) / CASE WHEN n > 2 THEN CAST(n AS BIGINT) - 2 END * (1.0 / n + ax * ax / sxx)) se_wp FROM f WHERE n >= 8), q AS (SELECT g.a, sqrt(avg(power(m.pw - (g.cp + g.wp / m.t), 2))) see FROM g JOIN m USING (a) GROUP BY 1), l AS (SELECT an.a, count(*) nride, median(ld.ftp_at_activity_w) ftp FROM an JOIN load ld ON ld.date > an.a - 90 AND ld.date <= an.a GROUP BY 1), h AS (SELECT g.*, q.see, coalesce(l.nride, 0) nride, l.ftp, coalesce(g.wp > 0 AND g.se_wp <= 0.1 * g.wp, false) firm, coalesce(g.cp BETWEEN 80 AND 500 AND g.wp BETWEEN 5000 AND 40000, false) kept FROM g JOIN q USING (a) LEFT JOIN l USING (a)) SELECT CAST(a AS VARCHAR) AS date, CAST(round(cp) AS INTEGER) cp, round(wp / 1000, 1) wp_kj, round(se_cp, 1) se_cp_w, round(se_wp / 1000, 1) se_wp_kj, CASE WHEN wp > 0 THEN round(100 * se_wp / wp, 1) END wp_pm_pct, round(see, 1) see_w, n ndur, nfit, nride, CAST(round(ftp) AS INTEGER) ftp, a - newest effort_age_d, CASE WHEN firm AND kept AND nride >= 10 THEN 'good' ELSE 'weak' END fit, CASE WHEN nride < 10 THEN 'rides' WHEN NOT firm THEN 'wprime' WHEN NOT kept THEN 'range' END why FROM h ORDER BY a"
+     }
+    }
+   }
+  }
+ },
+ "ride_list": {
+  "title": "Your activities with a recording",
+  "description": "Every ride, run or other session of the last 12 months that carries a recording, with its name, time, distance, climbing and load, to open one on the Activities page.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(a.id AS VARCHAR) AS id, NULLIF(trim(a.title), '') AS title, a.sport, CAST(a.date AS VARCHAR) AS date, round(coalesce(a.moving_s, a.duration_s) / 3600.0, 2) AS hours, CASE WHEN a.distance_km >= 0.1 THEN round(a.distance_km, 1) END AS km, CASE WHEN a.ascent_m > 0 THEN CAST(round(a.ascent_m) AS INTEGER) END AS ascent_m, CAST(round(l.tss) AS INTEGER) AS tss, true AS has_rec, strftime(a.start_time, '%Y-%m-%dT%H:%MZ') AS start_utc FROM activities a LEFT JOIN load l ON l.activity_id = a.id WHERE coalesce(a.channels, '') <> '' AND a.date > current_date - 365 AND coalesce(a.moving_s, a.duration_s, 0) >= 600 QUALIFY row_number() OVER (PARTITION BY a.date, a.start_time ORDER BY l.tss DESC NULLS LAST, a.id) = 1 ORDER BY a.date DESC, a.start_time DESC NULLS LAST LIMIT 500"
+     }
+    }
+   }
+  }
+ },
+ "run_bests": {
+  "title": "Your best running times",
+  "description": "Your fastest time at each distance from 400 m to the marathon: the last 90 days and the day it was set, the 90 days before, 12 months, ever, and your last run.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH l AS (SELECT arg_max(activity_id, date) AS id, max(date) AS d FROM distance_splits WHERE sport = 'run') SELECT s.distance_m, CAST(min(s.seconds) FILTER (WHERE s.date >= current_date - 90) AS INTEGER) AS recent_s, CAST(arg_min(s.date, s.seconds) FILTER (WHERE s.date >= current_date - 90) AS VARCHAR) AS recent_date, CAST(arg_min(s.activity_id, s.seconds) FILTER (WHERE s.date >= current_date - 90) AS VARCHAR) AS recent_id, CAST(min(s.seconds) FILTER (WHERE s.date >= current_date - 365) AS INTEGER) AS year_s, CAST(arg_min(s.date, s.seconds) FILTER (WHERE s.date >= current_date - 365) AS VARCHAR) AS year_date, CAST(min(s.seconds) AS INTEGER) AS best_s, CAST(arg_min(s.date, s.seconds) AS VARCHAR) AS best_date, CAST(arg_min(s.activity_id, s.seconds) AS VARCHAR) AS best_id, CAST(min(s.seconds) FILTER (WHERE s.date < current_date - 90 AND s.date >= current_date - 180) AS INTEGER) AS prev_s, CAST(min(s.seconds) FILTER (WHERE s.activity_id = l.id) AS INTEGER) AS last_s, CAST(any_value(l.d) AS VARCHAR) AS last_date, CAST(any_value(l.id) AS VARCHAR) AS last_id FROM distance_splits s, l WHERE s.sport = 'run' GROUP BY 1 ORDER BY 1"
+     }
+    }
+   }
+  }
+ },
+ "run_cs": {
+  "title": "Your critical speed",
+  "description": "Your critical speed and D′ as Lucy held them at each run of the last 12 months, with how well the fit held.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(r.date AS VARCHAR) AS date, CAST(r.activity_id AS VARCHAR) AS id, round(r.cs_at_activity_mps, 3) AS cs_mps, CAST(round(r.dprime_at_activity_m) AS INTEGER) AS dprime_m, round(r.cs_fit_r2, 3) AS r2, r.cs_provenance AS basis, r.cs_efforts AS efforts, r.cs_stale_days AS stale FROM run_load r WHERE r.cs_at_activity_mps IS NOT NULL AND r.date >= current_date - 365 ORDER BY r.date DESC LIMIT 400"
+     }
+    }
+   }
+  }
+ },
+ "run_list": {
+  "title": "Your runs",
+  "description": "Every run of the last 12 months: time, distance, pace, heart rate, climbing and grade-adjusted pace where Lucy has it, and its estimated TSS (the run's hours × (grade-adjusted pace ÷ Critical Speed on the day)² × 100).",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(a.id AS VARCHAR) AS id, CAST(a.date AS VARCHAR) AS date, NULLIF(trim(a.title), '') AS title, round(coalesce(a.moving_s, a.duration_s) / 3600.0, 2) AS hours, round(a.distance_km, 2) AS km, CASE WHEN a.distance_km >= 0.5 THEN CAST(round(coalesce(a.moving_s, a.duration_s) / a.distance_km) AS INTEGER) END AS pace_s, CAST(round(a.avg_hr_bpm) AS INTEGER) AS hr, CAST(round(a.ascent_m) AS INTEGER) AS ascent_m, CASE WHEN r.gap_avg_mps > 0 THEN CAST(round(1000 / r.gap_avg_mps) AS INTEGER) END AS gap_s, CASE WHEN r.gap_avg_mps > 0 AND r.cs_at_activity_mps > 0 THEN CAST(round(coalesce(a.moving_s, r.duration_recorded_s) / 3600.0 * power(least(greatest(r.gap_avg_mps / r.cs_at_activity_mps, 0.3), 1.3), 2) * 100) AS INTEGER) END AS rtss, coalesce(a.channels, '') <> '' AS has_rec FROM activities a LEFT JOIN run_load r ON r.activity_id = a.id WHERE a.sport LIKE '%run%' AND a.date > current_date - 365 ORDER BY a.date DESC LIMIT 300"
+     }
+    }
+   }
+  }
+ },
+ "run_months": {
+  "title": "Twelve months of running",
+  "description": "Each of the last 12 months: runs, hours, kilometres, the longest run, and your best 1 km, 5 km and 10 km.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH m AS (SELECT CAST(d AS DATE) AS m FROM generate_series(date_trunc('month', current_date) - INTERVAL 11 MONTH, date_trunc('month', current_date), INTERVAL 1 MONTH) t(d)), a AS (SELECT CAST(date_trunc('month', date) AS DATE) m, count(*) n, sum(coalesce(moving_s, duration_s)) / 3600.0 h, sum(distance_km) km, max(distance_km) longest_km, max(coalesce(moving_s, duration_s)) / 3600.0 longest_h FROM activities WHERE sport LIKE '%run%' AND date >= current_date - 400 GROUP BY 1), s AS (SELECT CAST(date_trunc('month', date) AS DATE) m, min(seconds) FILTER (WHERE distance_m = 1000) s1k, min(seconds) FILTER (WHERE distance_m = 5000) s5k, min(seconds) FILTER (WHERE distance_m = 10000) s10k FROM distance_splits WHERE sport = 'run' AND date >= current_date - 400 GROUP BY 1) SELECT CAST(m.m AS VARCHAR) AS month, coalesce(a.n, 0) AS runs, round(coalesce(a.h, 0), 2) AS hours, round(a.km, 1) AS km, round(a.longest_km, 1) AS longest_km, round(a.longest_h, 2) AS longest_h, CAST(s.s1k AS INTEGER) AS s1k, CAST(s.s5k AS INTEGER) AS s5k, CAST(s.s10k AS INTEGER) AS s10k FROM m LEFT JOIN a ON a.m = m.m LEFT JOIN s ON s.m = m.m ORDER BY 1"
+     }
+    }
+   }
+  }
+ },
+ "ride_card": {
+  "title": "The picked ride, as my activity card draws it",
+  "description": "The ride in up to 420 stretches, as the activity card reads it: time, distance, altitude, power with its peaks, heart rate, speed and cadence, and how much of the ride each was recorded on.",
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Activity_Replay",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "activity_id": "{{ride}}",
+      "sql": "WITH b AS (SELECT *, ntile(420) OVER (ORDER BY t_s) AS bk FROM samples), r AS (SELECT bk, CAST(max(t_s) AS INTEGER) AS t, round(max(km), 2) AS km, CAST(round(arg_max(alt_m, t_s)) AS INTEGER) AS alt, CAST(round(sum(power_w * dt) FILTER (WHERE power_w IS NOT NULL) / nullif(sum(dt) FILTER (WHERE power_w IS NOT NULL), 0)) AS INTEGER) AS pw, CAST(max(power_w) AS INTEGER) AS pmax, CAST(round(sum(hr_bpm * dt) FILTER (WHERE hr_bpm IS NOT NULL) / nullif(sum(dt) FILTER (WHERE hr_bpm IS NOT NULL), 0)) AS INTEGER) AS hr, round(sum(speed_kmh * dt) FILTER (WHERE speed_kmh IS NOT NULL) / nullif(sum(dt) FILTER (WHERE speed_kmh IS NOT NULL), 0), 1) AS sp, CAST(round(sum(cadence * dt) FILTER (WHERE cadence IS NOT NULL) / nullif(sum(dt) FILTER (WHERE cadence IS NOT NULL), 0)) AS INTEGER) AS cad, count(*) AS n, count(power_w) AS c_pw, count(hr_bpm) AS c_hr, count(speed_kmh) AS c_sp, count(cadence) AS c_cad, count(alt_m) AS c_alt, count(km) AS c_km FROM b GROUP BY bk) SELECT list(t ORDER BY bk) AS t_s, list(km ORDER BY bk) AS km, list(alt ORDER BY bk) AS alt_m, list(pw ORDER BY bk) AS power_w, list(pmax ORDER BY bk) AS power_max_w, list(hr ORDER BY bk) AS hr_bpm, list(sp ORDER BY bk) AS speed_kmh, list(cad ORDER BY bk) AS cadence, CAST(sum(n) AS INTEGER) AS n, CAST(sum(c_pw) AS INTEGER) AS c_pw, CAST(sum(c_hr) AS INTEGER) AS c_hr, CAST(sum(c_sp) AS INTEGER) AS c_sp, CAST(sum(c_cad) AS INTEGER) AS c_cad, CAST(sum(c_alt) AS INTEGER) AS c_alt, CAST(sum(c_km) AS INTEGER) AS c_km FROM r"
+     }
+    }
+   },
+   "rules": {
+    "ride": {
+     "description": "Any one of the viewer's own activities, by its id",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  },
+  "langs": {
+   "sql": "sql"
+  }
+ },
+ "load_days": {
+  "title": "Your load, day by day",
+  "description": "Daily training load, fitness and fatigue from Lucy. On older archives only, add estimated run load to cycling load. Run pace also informs planned sessions.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH runs AS (SELECT a.date, coalesce(a.moving_s, rl.duration_recorded_s) AS secs, rl.gap_avg_mps AS gap, rl.cs_at_activity_mps AS cs FROM activities a LEFT JOIN run_load rl ON rl.activity_id = a.id WHERE a.sport LIKE '%run%' AND a.date >= current_date - 420 AND a.date <= current_date QUALIFY row_number() OVER (PARTITION BY a.date, a.start_time ORDER BY rl.gap_avg_mps IS NULL, a.id) = 1), r AS (SELECT date, sum(CASE WHEN gap > 0 AND cs > 0 THEN secs / 3600.0 * power(least(greatest(gap / cs, 0.3), 1.3), 2) * 100 END) AS run_tss, sum(CASE WHEN gap > 0 AND cs > 0 THEN secs / 3600.0 END) AS run_h, count(*) FILTER (WHERE NOT (coalesce(gap, 0) > 0 AND coalesce(cs, 0) > 0)) AS runs_unread FROM runs GROUP BY 1), b AS (SELECT date, tss, ctl, atl FROM pmc WHERE date >= current_date - 420 AND date <= current_date AND (tss > 0 OR contains(typeof((SELECT p FROM pmc p LIMIT 1)), 'load_pace'))), seed AS (SELECT ctl, atl FROM pmc WHERE date = current_date - 421) SELECT strftime(coalesce(r.date, b.date), '%Y-%m') AS month_key, contains(typeof((SELECT p FROM pmc p LIMIT 1)), 'load_pace') AS integrated, CAST(to_json(list(CASE WHEN r.date IS NULL THEN [day(coalesce(r.date, b.date)), CAST(round(b.tss * 10) AS INTEGER), CAST(round(b.ctl * 10) AS INTEGER), CAST(round(b.atl * 10) AS INTEGER)] ELSE [day(coalesce(r.date, b.date)), CAST(round(b.tss * 10) AS INTEGER), CAST(round(b.ctl * 10) AS INTEGER), CAST(round(b.atl * 10) AS INTEGER), CAST(round(r.run_tss * 10) AS INTEGER), CAST(round(r.run_h * 100) AS INTEGER), CAST(r.runs_unread AS INTEGER)] END ORDER BY coalesce(r.date, b.date))) AS VARCHAR) AS days, (SELECT round(ctl, 2) FROM seed) AS seed_ctl, (SELECT round(atl, 2) FROM seed) AS seed_atl FROM r FULL JOIN b ON b.date = r.date GROUP BY 1 ORDER BY 1"
+     }
+    }
+   }
+  }
+ },
+ "cal_plan": {
+  "title": "Your plan, the weeks the Calendar shows",
+  "description": "Each planned session in the weeks the Calendar shows: its sport, name, whether it is key, its estimated TSS, Lucy's verdict, the activity that answered it, its block, what it is for and how to do it; and the sessions cancelled.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT 's' AS k, CAST(c.session_id AS VARCHAR) AS id, CAST(c.planned_date AS VARCHAR) AS date, c.sport, c.name, c.is_key_session AS key, CAST(round(c.est_tss) AS INTEGER) AS est_tss, c.verdict, c.status, CAST(c.done_activity_id AS VARCHAR) AS act, p.block, p.week_intent, p.purpose, p.description FROM plan_compliance c LEFT JOIN plan_sessions p ON p.id = c.session_id WHERE c.planned_date BETWEEN CAST('{{cala}}' AS DATE) AND CAST('{{calz}}' AS DATE) UNION ALL SELECT 'x' AS k, CAST(p.id AS VARCHAR) AS id, CAST(p.planned_date AS VARCHAR) AS date, p.sport, p.name, p.is_key_session AS key, NULL AS est_tss, NULL AS verdict, p.status, NULL AS act, p.block, NULL AS week_intent, NULL AS purpose, NULL AS description FROM plan_sessions p WHERE p.status = 'cancelled' AND p.planned_date BETWEEN CAST('{{cala}}' AS DATE) AND CAST('{{calz}}' AS DATE) ORDER BY date, k, name"
+     }
+    }
+   },
+   "rules": {
+    "cala": {
+     "description": "A day of the weeks the Calendar shows",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "calz": {
+     "description": "A day of the weeks the Calendar shows",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    }
+   }
+  }
+ },
+ "cal_acts": {
+  "title": "The month's activities",
+  "description": "Every activity of 5 minutes or more in the weeks the Calendar shows: sport, title, start, moving time, distance, climb, TSS (a run's estimated: the run's hours × (grade-adjusted pace ÷ Critical Speed on the day)² × 100), NP, IF, work, average power, heart rate, cadence and a run's grade-adjusted pace, and whether it carries a recording. One recorded twice is listed once.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "SELECT CAST(a.id AS VARCHAR) AS id, CAST(a.date AS VARCHAR) AS date, a.sport, NULLIF(trim(a.title), '') AS title, strftime(a.start_time, '%Y-%m-%dT%H:%MZ') AS start_utc, CAST(coalesce(a.moving_s, a.duration_s) AS INTEGER) AS secs, CASE WHEN a.distance_km >= 0.1 THEN round(a.distance_km, 1) END AS km, CASE WHEN a.ascent_m > 0 THEN CAST(round(a.ascent_m) AS INTEGER) END AS ascent_m, CAST(round(l.tss) AS INTEGER) AS tss, CASE WHEN r.gap_avg_mps > 0 AND r.cs_at_activity_mps > 0 THEN CAST(round(coalesce(a.moving_s, r.duration_recorded_s) / 3600.0 * power(least(greatest(r.gap_avg_mps / r.cs_at_activity_mps, 0.3), 1.3), 2) * 100) AS INTEGER) END AS rtss, CAST(round(l.np_w) AS INTEGER) AS np_w, round(l.if_, 2) AS if_, CAST(round(l.work_kj) AS INTEGER) AS work_kj, CAST(round(a.avg_power_w) AS INTEGER) AS avg_w, CAST(round(a.avg_hr_bpm) AS INTEGER) AS hr, CAST(round(a.avg_cadence) AS INTEGER) AS cad, CASE WHEN r.gap_avg_mps > 0 THEN CAST(round(1000 / r.gap_avg_mps) AS INTEGER) END AS gap_s, coalesce(a.channels, '') <> '' AS has_rec FROM activities a LEFT JOIN load l ON l.activity_id = a.id LEFT JOIN run_load r ON r.activity_id = a.id WHERE a.date >= CAST('{{cala}}' AS DATE) AND a.date <= CAST('{{calz}}' AS DATE) AND coalesce(a.moving_s, a.duration_s, 0) >= 300 QUALIFY row_number() OVER (PARTITION BY a.date, a.start_time ORDER BY l.tss DESC NULLS LAST, r.gap_avg_mps IS NULL, a.id) = 1 ORDER BY a.date, a.start_time NULLS LAST"
+     }
+    }
+   },
+   "rules": {
+    "cala": {
+     "description": "A day of the weeks the Calendar shows",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "calz": {
+     "description": "A day of the weeks the Calendar shows",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    }
+   }
+  }
+ },
+ "cal_days": {
+  "title": "The month's nights",
+  "description": "Each day of the weeks the Calendar shows: the night's resting heart rate, HRV and hours asleep.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH d AS (SELECT CAST(x AS DATE) AS date FROM generate_series(CAST('{{cala}}' AS TIMESTAMP), CAST('{{calz}}' AS TIMESTAMP), INTERVAL 1 DAY) t(x)) SELECT CAST(d.date AS VARCHAR) AS date, CAST(round(s.rhr_bpm) AS INTEGER) AS rhr, CAST(round(s.hrv_rmssd_ms) AS INTEGER) AS hrv, round(s.asleep_h, 2) AS asleep_h FROM d LEFT JOIN sleep s ON s.date = d.date ORDER BY 1"
+     }
+    }
+   },
+   "rules": {
+    "cala": {
+     "description": "A day of the weeks the Calendar shows",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "calz": {
+     "description": "A day of the weeks the Calendar shows",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    }
+   }
+  }
+ },
+ "act_sum": {
+  "title": "The activity, summed up",
+  "description": "One activity: its clocks, distance, climb and descent, power, heart rate, cadence, speed, temperature, calories and pedal balance; its load (NP, IF, TSS, VI, work, FTP on the day, kJ above FTP, matches, the hold between thirds, its executed structure); a run's grade-adjusted pace, Critical Speed and D′ on the day and its estimated TSS (the run's hours × (grade-adjusted pace ÷ Critical Speed on the day)² × 100); your highest heart rate in the year before it; and the planned session it answered, with Lucy's verdict and the structure planned against the one done.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Archive",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "sql": "WITH a AS (SELECT * FROM activities WHERE CAST(id AS VARCHAR) = '{{act}}'), pc AS (SELECT * FROM plan_compliance WHERE CAST(done_activity_id AS VARCHAR) = '{{act}}' ORDER BY is_key_session DESC LIMIT 1), ps AS (SELECT p.description, p.purpose, p.block, p.week_intent, p.id FROM plan_sessions p JOIN pc ON p.id = pc.session_id), hx AS (SELECT max(x.max_hr_bpm) AS hr_top FROM activities x, a WHERE x.date BETWEEN a.date - 365 AND a.date AND x.max_hr_bpm BETWEEN 120 AND 225) SELECT CAST(a.id AS VARCHAR) AS id, a.title, a.sport, CAST(a.date AS VARCHAR) AS date, strftime(a.start_time, '%Y-%m-%dT%H:%MZ') AS start_utc, CAST(a.moving_s AS INTEGER) AS moving_s, CAST(a.duration_s AS INTEGER) AS elapsed_s, round(a.distance_km, 2) AS km, CAST(round(a.ascent_m) AS INTEGER) AS ascent_m, CAST(round(a.descent_m) AS INTEGER) AS descent_m, CAST(round(a.avg_power_w) AS INTEGER) AS avg_w, CAST(round(a.max_power_w) AS INTEGER) AS max_w, CAST(round(a.avg_hr_bpm) AS INTEGER) AS avg_hr, CAST(round(a.max_hr_bpm) AS INTEGER) AS max_hr, CAST(round(a.avg_cadence) AS INTEGER) AS avg_cad, round(a.avg_speed_kmh, 1) AS avg_kmh, round(a.max_speed_kmh, 1) AS max_kmh, CAST(round(a.avg_temp_c) AS INTEGER) AS avg_temp, CAST(round(a.max_temp_c) AS INTEGER) AS max_temp, CAST(round(a.calories_kcal) AS INTEGER) AS kcal, round(a.balance_left_pct, 1) AS left_pct, CAST(round(l.np_w) AS INTEGER) AS np_w, round(l.if_, 2) AS if_, CAST(round(l.tss) AS INTEGER) AS tss, l.load_method, CAST(round(l.work_kj) AS INTEGER) AS work_kj, round(l.vi, 2) AS vi, CAST(round(l.ftp_at_activity_w) AS INTEGER) AS ftp, CAST(round(l.hold_pct) AS INTEGER) AS hold_pct, l.matches_count AS matches, CAST(round(l.kj_above_ftp) AS INTEGER) AS kj_above_ftp, l.structure_signature AS executed, CASE WHEN r.gap_avg_mps > 0 AND r.cs_at_activity_mps > 0 THEN CAST(round(coalesce(a.moving_s, r.duration_recorded_s) / 3600.0 * power(least(greatest(r.gap_avg_mps / r.cs_at_activity_mps, 0.3), 1.3), 2) * 100) AS INTEGER) END AS rtss, round(r.gap_avg_mps, 3) AS gap_mps, round(r.cs_at_activity_mps, 3) AS cs_mps, CAST(round(r.dprime_at_activity_m) AS INTEGER) AS dprime_m, hx.hr_top, pc.name AS plan_name, pc.is_key_session AS plan_key, CAST(round(pc.est_tss) AS INTEGER) AS plan_tss, pc.planned_signature AS plan_signature, pc.executed_structure AS plan_executed, pc.structure_match AS plan_match, pc.verdict AS plan_verdict, CAST(pc.planned_date AS VARCHAR) AS plan_date, ps.description AS plan_description, ps.purpose AS plan_purpose, ps.block AS plan_block, ps.week_intent AS plan_week FROM a LEFT JOIN load l ON l.activity_id = a.id LEFT JOIN run_load r ON r.activity_id = a.id CROSS JOIN hx LEFT JOIN pc ON true LEFT JOIN ps ON true"
+     }
+    }
+   },
+   "rules": {
+    "act": {
+     "description": "The activity opened, one of the viewer's own",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  }
+ },
+ "act_detail": {
+  "title": "The activity, stretch by stretch",
+  "description": "The activity in up to 600 equal stretches of its samples: the clock and distance at each stretch's end, its recorded seconds, its altitude, average and highest power, heart rate, speed, grade-adjusted speed (Minetti) and cadence, with how many samples carried each channel.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Activity_Replay",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "activity_id": "{{act}}",
+      "sql": "WITH s0 AS (SELECT t_s, dt, km, alt_m, power_w, hr_bpm, speed_kmh, cadence, avg(alt_m) OVER (ORDER BY t_s ROWS BETWEEN 7 PRECEDING AND 7 FOLLOWING) AS alt_s FROM samples), s1 AS (SELECT *, (alt_s - lag(alt_s, 10) OVER (ORDER BY t_s)) / nullif((km - lag(km, 10) OVER (ORDER BY t_s)) * 1000, 0) AS g FROM s0), s AS (SELECT *, least(greatest(coalesce(g, 0), -0.45), 0.45) AS gc, ntile(600) OVER (ORDER BY t_s) AS bk FROM s1), r AS (SELECT bk, CAST(max(t_s) AS INTEGER) AS t, CAST(round(sum(dt)) AS INTEGER) AS sec, round(max(km), 2) AS km, CAST(round(arg_max(alt_s, t_s)) AS INTEGER) AS alt, CAST(round(sum(power_w * dt) FILTER (WHERE power_w IS NOT NULL) / nullif(sum(dt) FILTER (WHERE power_w IS NOT NULL), 0)) AS INTEGER) AS pw, CAST(max(power_w) AS INTEGER) AS pmax, CAST(round(sum(hr_bpm * dt) FILTER (WHERE hr_bpm IS NOT NULL) / nullif(sum(dt) FILTER (WHERE hr_bpm IS NOT NULL), 0)) AS INTEGER) AS hr, round(sum(speed_kmh * dt) FILTER (WHERE speed_kmh IS NOT NULL) / nullif(sum(dt) FILTER (WHERE speed_kmh IS NOT NULL), 0), 1) AS sp, round(sum(speed_kmh * (155.4 * power(gc, 5) - 30.4 * power(gc, 4) - 43.3 * power(gc, 3) + 46.3 * power(gc, 2) + 19.5 * gc + 3.6) / 3.6 * dt) FILTER (WHERE speed_kmh IS NOT NULL) / nullif(sum(dt) FILTER (WHERE speed_kmh IS NOT NULL), 0), 1) AS gap, CAST(round(sum(cadence * dt) FILTER (WHERE cadence IS NOT NULL) / nullif(sum(dt) FILTER (WHERE cadence IS NOT NULL), 0)) AS INTEGER) AS cad, count(*) AS n, count(power_w) AS c_pw, count(hr_bpm) AS c_hr, count(speed_kmh) AS c_sp, count(cadence) AS c_cad, count(alt_m) AS c_alt, count(km) AS c_km FROM s GROUP BY bk) SELECT '{{act}}' AS act, list(t ORDER BY bk) AS t_s, list(sec ORDER BY bk) AS sec, list(km ORDER BY bk) AS km, list(alt ORDER BY bk) AS alt_m, list(pw ORDER BY bk) AS power_w, list(pmax ORDER BY bk) AS power_max_w, list(hr ORDER BY bk) AS hr_bpm, list(sp ORDER BY bk) AS speed_kmh, list(gap ORDER BY bk) AS gap_kmh, list(cad ORDER BY bk) AS cadence, CAST(sum(n) AS INTEGER) AS n, CAST(sum(c_pw) AS INTEGER) AS c_pw, CAST(sum(c_hr) AS INTEGER) AS c_hr, CAST(sum(c_sp) AS INTEGER) AS c_sp, CAST(sum(c_cad) AS INTEGER) AS c_cad, CAST(sum(c_alt) AS INTEGER) AS c_alt, CAST(sum(c_km) AS INTEGER) AS c_km FROM r"
+     }
+    }
+   },
+   "rules": {
+    "act": {
+     "description": "The activity opened, one of the viewer's own",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  }
+ },
+ "act_laps": {
+  "title": "The activity's laps",
+  "description": "Each lap as the device or you marked it: start, length and distance, its zone against FTP, and from the samples its average, normalized and highest power, average and highest heart rate, cadence, speed, grade-adjusted speed, climb and descent.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Activity_Replay",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "activity_id": "{{act}}",
+      "sql": "WITH s0 AS (SELECT t_s, dt, km, alt_m, power_w, hr_bpm, speed_kmh, cadence, avg(power_w) OVER (ORDER BY t_s RANGE BETWEEN 29 PRECEDING AND CURRENT ROW) AS p30, avg(alt_m) OVER (ORDER BY t_s ROWS BETWEEN 7 PRECEDING AND 7 FOLLOWING) AS alt_s FROM samples), s1 AS (SELECT *, alt_s - lag(alt_s) OVER (ORDER BY t_s) AS dalt, (alt_s - lag(alt_s, 10) OVER (ORDER BY t_s)) / nullif((km - lag(km, 10) OVER (ORDER BY t_s)) * 1000, 0) AS g FROM s0), s AS (SELECT *, least(greatest(coalesce(g, 0), -0.45), 0.45) AS gc FROM s1), lp AS (SELECT lap_index, start_s, duration_s, distance_m, zone, is_work, pct_ftp, lead(start_s) OVER (ORDER BY lap_index) AS next_s FROM laps WHERE CAST(activity_id AS VARCHAR) = '{{act}}') SELECT '{{act}}' AS act, lp.lap_index AS i, CAST(lp.start_s AS INTEGER) AS start_s, CAST(lp.duration_s AS INTEGER) AS secs, round(lp.distance_m) AS m, lp.zone, lp.is_work, lp.pct_ftp, CAST(round(sum(s.power_w * s.dt) FILTER (WHERE s.power_w IS NOT NULL) / nullif(sum(s.dt) FILTER (WHERE s.power_w IS NOT NULL), 0)) AS INTEGER) AS avg_w, CAST(round(power(avg(power(s.p30, 4)) FILTER (WHERE s.p30 IS NOT NULL), 0.25)) AS INTEGER) AS np_w, CAST(max(s.power_w) AS INTEGER) AS max_w, CAST(round(sum(s.hr_bpm * s.dt) FILTER (WHERE s.hr_bpm IS NOT NULL) / nullif(sum(s.dt) FILTER (WHERE s.hr_bpm IS NOT NULL), 0)) AS INTEGER) AS avg_hr, CAST(max(s.hr_bpm) AS INTEGER) AS max_hr, CAST(round(sum(s.cadence * s.dt) FILTER (WHERE s.cadence IS NOT NULL) / nullif(sum(s.dt) FILTER (WHERE s.cadence IS NOT NULL), 0)) AS INTEGER) AS cad, round(sum(s.speed_kmh * s.dt) FILTER (WHERE s.speed_kmh IS NOT NULL) / nullif(sum(s.dt) FILTER (WHERE s.speed_kmh IS NOT NULL), 0), 2) AS kmh, round(sum(s.speed_kmh * (155.4 * power(s.gc, 5) - 30.4 * power(s.gc, 4) - 43.3 * power(s.gc, 3) + 46.3 * power(s.gc, 2) + 19.5 * s.gc + 3.6) / 3.6 * s.dt) FILTER (WHERE s.speed_kmh IS NOT NULL) / nullif(sum(s.dt) FILTER (WHERE s.speed_kmh IS NOT NULL), 0), 2) AS gap_kmh, CAST(round(sum(greatest(s.dalt, 0))) AS INTEGER) AS gain, CAST(round(sum(greatest(-s.dalt, 0))) AS INTEGER) AS loss FROM lp JOIN s ON s.t_s >= lp.start_s AND (lp.next_s IS NULL OR s.t_s < lp.next_s) GROUP BY ALL ORDER BY i"
+     }
+    }
+   },
+   "rules": {
+    "act": {
+     "description": "The activity opened, one of the viewer's own",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  }
+ },
+ "act_zones": {
+  "title": "The activity's time in zones",
+  "description": "Seconds in each zone: power (the archive's zones against FTP), heart rate (against your highest heart rate in the year before) and, for a run, grade-adjusted pace against your Critical Speed on the day.",
+  "langs": {
+   "sql": "sql"
+  },
+  "source": {
+   "kind": "call",
+   "connector": "Lucy",
+   "tool": "Activity_Replay",
+   "args": {
+    "request": {
+     "kind": "self",
+     "input": {
+      "activity_id": "{{act}}",
+      "sql": "WITH a AS (SELECT id, date, sport FROM activities WHERE CAST(id AS VARCHAR) = '{{act}}'), hx AS (SELECT max(x.max_hr_bpm) AS top FROM activities x, a WHERE x.date BETWEEN a.date - 365 AND a.date AND x.max_hr_bpm BETWEEN 120 AND 225), cs AS (SELECT max(r.cs_at_activity_mps) * 3.6 AS kmh FROM run_load r JOIN a ON r.activity_id = a.id), s0 AS (SELECT t_s, dt, km, hr_bpm, speed_kmh, avg(alt_m) OVER (ORDER BY t_s ROWS BETWEEN 7 PRECEDING AND 7 FOLLOWING) AS alt_s FROM samples), s1 AS (SELECT *, (alt_s - lag(alt_s, 10) OVER (ORDER BY t_s)) / nullif((km - lag(km, 10) OVER (ORDER BY t_s)) * 1000, 0) AS g FROM s0), s AS (SELECT *, least(greatest(coalesce(g, 0), -0.45), 0.45) AS gc FROM s1), hz AS (SELECT 'hr' AS kind, CASE WHEN s.hr_bpm < 0.6 * hx.top THEN 1 WHEN s.hr_bpm < 0.7 * hx.top THEN 2 WHEN s.hr_bpm < 0.8 * hx.top THEN 3 WHEN s.hr_bpm < 0.9 * hx.top THEN 4 ELSE 5 END AS zone, sum(s.dt) AS seconds, max(hx.top) AS basis FROM s, hx WHERE s.hr_bpm IS NOT NULL AND hx.top IS NOT NULL GROUP BY 1, 2), pz AS (SELECT 'pace' AS kind, CASE WHEN q.v < 0.78 * cs.kmh THEN 1 WHEN q.v < 0.88 * cs.kmh THEN 2 WHEN q.v < 0.95 * cs.kmh THEN 3 WHEN q.v < 1.02 * cs.kmh THEN 4 ELSE 5 END AS zone, sum(q.dt) AS seconds, max(cs.kmh) AS basis FROM (SELECT dt, speed_kmh * (155.4 * power(gc, 5) - 30.4 * power(gc, 4) - 43.3 * power(gc, 3) + 46.3 * power(gc, 2) + 19.5 * gc + 3.6) / 3.6 AS v FROM s WHERE speed_kmh >= 3) q, cs WHERE cs.kmh IS NOT NULL GROUP BY 1, 2), wz AS (SELECT 'power' AS kind, z.zone, sum(z.seconds) AS seconds, NULL AS basis FROM zones z JOIN a ON z.activity_id = a.id GROUP BY 1, 2) SELECT '{{act}}' AS act, kind, zone, CAST(round(seconds) AS INTEGER) AS seconds, round(basis, 2) AS basis FROM (SELECT * FROM hz UNION ALL SELECT * FROM pz UNION ALL SELECT * FROM wz) ORDER BY kind, zone"
+     }
+    }
+   },
+   "rules": {
+    "act": {
+     "description": "The activity opened, one of the viewer's own",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  }
+ }
+}
